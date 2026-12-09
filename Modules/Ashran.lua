@@ -7,15 +7,22 @@ end
 
 do
 	local GetCurrencyInfo = C_CurrencyInfo.GetCurrencyInfo
+	local GetOptions = C_GossipInfo.GetOptions
+	local SelectOption = C_GossipInfo.SelectOption
 	function mod:GOSSIP_SHOW()
 		if not cap.db.profile.autoTurnIn then return end
-		local alliance = self:GetGossipID(43063)
-		local horde = self:GetGossipID(52320)
-		if alliance or horde then
-			local tbl = GetCurrencyInfo(944) -- Artifact Fragment
-			if tbl and tbl.quantity > 0 and self:GetGossipNumOptions() == 3 then -- Have the currency and boss isn't already summoned
-				self:SelectGossipID(alliance and 43063 or 52320)
-				print(L.handIn)
+		local gossipOptions = GetOptions()
+		if #gossipOptions == 3 then -- Boss isn't already summoned
+			for i = 1, 3 do
+				local optionID = gossipOptions[i].gossipOptionID
+				if optionID == 43063 or optionID == 52320 then
+					local tbl = GetCurrencyInfo(944) -- Artifact Fragment
+					if tbl and tbl.quantity > 0 then
+						SelectOption(optionID)
+						print(L.handIn)
+					end
+					return
+				end
 			end
 		end
 	end

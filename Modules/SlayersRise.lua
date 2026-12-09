@@ -12,13 +12,25 @@ do
 		["capPts-refinery-assaulted-horde"] = "colorHorde",
 		["capPts-stadium-assaulted-horde"] = "colorHorde",
 	}
+	local poiEnglishNames = {
+		[8380] = "The Husk",
+		[8381] = "Sparring Grounds",
+		[8382] = "Shenzar Refinery",
+	}
+	local flagConfig = {
+		atlasColors = colors,
+		englishNames = poiEnglishNames,
+		normal = {
+			baseCaptureTimeSeconds = 60,
+		},
+	}
 	function mod:EnterZone()
-		self:StartFlagCaptures(60, colors)
+		self:StartZone(flagConfig)
 	end
 end
 
 function mod:ExitZone()
-	self:StopFlagCaptures()
+	self:StopZone()
 end
 
 mod:RegisterZone(2799)

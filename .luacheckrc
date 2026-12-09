@@ -38,16 +38,20 @@ globals = {
 	"CombatLogGetCurrentEventInfo",
 	"CompleteQuest",
 	"CreateFrame",
+	"FlashClientIcon",
+	"GetBattlefieldArenaFaction",
 	"GetBattlefieldEstimatedWaitTime",
 	"GetBattlefieldPortExpiration",
 	"GetBattlefieldStatus",
 	"GetBattlefieldTimeWaited",
 	"GetBattlegroundInfo",
+	"GetBuildInfo",
 	"geterrorhandler",
 	"GetGameType",
 	"GetInstanceInfo",
 	"GetLocale",
 	"GetNumBattlegroundTypes",
+	"GetNumQuestChoices",
 	"GetNumQuestRewards",
 	"GetQuestReward",
 	"GetRealZoneText",
@@ -61,23 +65,26 @@ globals = {
 	"IsQuestCompletable",
 	"IsShiftKeyDown",
 	"PlaySound",
-	"RaidNotice_AddMessage", -- XXX remove
-	"RaidBossEmoteFrame", -- XXX remove
 	"RaidWarningFrame",
 	"RaidWarningUtil",
 	"RequestBattlefieldScoreData",
 	"StopSound",
-	"strmatch",
 	"strsplit",
+	"UnitCastingInfo",
 	"UnitFactionGroup",
 	"UnitGUID",
 	"UnitHealth",
 	"UnitHealthMax",
 	"UnitIsMercenary",
 	"UnitName",
-	"UnitPosition",
+	"WOW_PROJECT_BURNING_CRUSADE_CLASSIC",
+	"WOW_PROJECT_CAMELOT",
+	"WOW_PROJECT_CATACLYSM_CLASSIC",
+	"WOW_PROJECT_CLASSIC",
 	"WOW_PROJECT_ID", -- XXX remove
 	"WOW_PROJECT_MAINLINE", -- XXX remove
+	"WOW_PROJECT_MISTS_CLASSIC",
+	"WOW_PROJECT_WRATH_CLASSIC",
 
 	-- WoW (global tables)
 	"SlashCmdList",
@@ -89,4 +96,6 @@ globals = {
 
 	-- Classic WoW
 	"GetBattlefieldScore",
+	"GetBattlefieldWinner",
+	"IsQuestComplete",
 }

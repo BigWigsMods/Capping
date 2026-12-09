@@ -1,17 +1,26 @@
 
-if GetLocale() ~= "koKR" then return end
 local _, mod = ...
 local L = mod.L
 
 L.battleBegins = "전투 개시"
 L.finalScore = "종료: %d - %d"
+L.alliance = "얼라이언스"
+L.horde = "호드"
+--L.youNeedBases = "You need %d |4base:bases;"
+--L.enemyNeedsBases = "Enemy needs %d |4base:bases;"
+--L.youveWon = "You've Won"
+--L.youveLost = "You've Lost"
+--L.tooltipWinConditions = "Win Conditions (%s)"
+--L.tooltipCurrentScore = "Current: %d - %d"
+--L.tooltipBasesNotEnough = "%d |4base:bases; won't be enough."
+--L.tooltipBasesCount = "%d |4base:bases;"
+--L.tooltipWinConditionRow = "Assault within %s (win in %s)"
+--L.tooltipBlitzWinIn = "Win in %s"
+--L.tooltipNoComeback = "Comeback is no longer possible."
+--L.nodeReset = "%s (Reset)"
 L.flagRespawns = "깃발 생성"
+--L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "남은 시간"
-
-L.takenTheFlagTrigger = "^(.+)|1이;가; 깃발을 차지했습니다!"
-L.hasTakenTheTrigger = "점령했습니다"
-L.droppedTrigger = "([^ ]*)|1이;가; ([^!]*) 깃발을 떨어뜨렸습니다!"
-L.capturedTheTrigger = "([^ ]*)|1이;가; ([^!]*) 깃발 쟁탈에 성공했습니다!"
 
 L.hordeGate = "호드 관문"
 L.allianceGate = "얼라이언스 관문"
@@ -69,6 +78,10 @@ L.fangraal = "팡그랄"
 
 -- Arena
 L.arenaStartTrigger = "투기장 전투가 시작되었습니다!" -- Needs to match the in game text exactly
-L.arenaStart60s = "투기장 전투 시작 1분 전입니다!" -- Needs to match the in game text exactly
-L.arenaStart30s = "투기장 전투 시작 30초 전입니다!" -- Needs to match the in game text exactly
-L.arenaStart15s = "투기장 전투 시작 15초 전입니다!" -- Needs to match the in game text exactly
+
+-- Temple of Kotmogu
+--L.greenOrb = "Green"
+--L.purpleOrb = "Purple"
+--L.blueOrb = "Blue"
+--L.orangeOrb = "Orange"
+--L.orbPointsBonus = "Orb Points x4"

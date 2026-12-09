@@ -43,6 +43,17 @@ do
 		cap.db.profile[info[#info]] = {r, g, b, a}
 		cap.UpdateProfile()
 	end
+	local function GetMedia(info)
+		local current = cap.db.profile[info[#info]]
+		for i, v in next, LibSharedMedia:List(info.arg) do
+			if v == current then return i end
+		end
+	end
+	local function SetMedia(info, value)
+		local list = LibSharedMedia:List(info.arg)
+		cap.db.profile[info[#info]] = list[value]
+		cap.UpdateProfile()
+	end
 	local function CopyTable(settingsTable)
 		local copy = {}
 		for key, value in next, settingsTable do
@@ -54,14 +65,40 @@ do
 		end
 		return copy
 	end
+	local function ResetSettings(info)
+		for i = 1, #info.arg do
+			local key = info.arg[i]
+			local defaultValue = defaultProfile[key]
+			cap.db.profile[key] = type(defaultValue) == "table" and CopyTable(defaultValue) or defaultValue
+		end
+		cap.UpdateProfile()
+	end
+	local function SetTextAlign(info, value)
+		cap.db.profile[info[#info]] = value
+		cap.db.profile[info.arg] = defaultProfile[info.arg]
+		cap.UpdateProfile()
+	end
+	local function GetPosition(info)
+		return cap.db.profile.position[info.arg]
+	end
+	local function SetPosition(info, value)
+		local idx = info.arg
+		if idx <= 2 and not cap.IsValidFramePoint(value) then
+			return
+		end
+		cap.db.profile.position[idx] = value
+		cap.RefixPosition()
+	end
 
 	local sharingVersion = "CAP1"
 	local importString = ""
 	local importedProfile = nil
+	local importTargetProfile = nil
 
 	function ClearImportState()
 		importString = ""
 		importedProfile = nil
+		importTargetProfile = nil
 	end
 
 	local function GetExportString()
@@ -70,12 +107,7 @@ do
 			profile = {},
 		}
 		for k in next, defaultProfile do
-			local value = cap.db.profile[k]
-			if type(value) == "table" then
-				exportData.profile[k] = CopyTable(value)
-			else
-				exportData.profile[k] = value
-			end
+			exportData.profile[k] = cap.db.profile[k]
 		end
 		local serialized = C_EncodingUtil.SerializeCBOR(exportData)
 		local compressed = C_EncodingUtil.CompressString(serialized, 0) -- Enum.CompressionMethod.Deflate = 0
@@ -85,34 +117,41 @@ do
 
 	local function DecodeImportString(str)
 		importedProfile = nil
-		if type(str) ~= "string" then return false end
+		importTargetProfile = nil
+		if type(str) ~= "string" then return end
 		str = str:match("^%s*(.-)%s*$")
-		if str == "" then return false end
+		if str == "" then return end
 
 		local versionPlain, importData = str:match("^(%w+):(%S+)$")
-		if versionPlain ~= sharingVersion then return false end
+		if versionPlain ~= sharingVersion then return end
 
 		local okDecode, decoded = pcall(C_EncodingUtil.DecodeBase64, importData)
-		if not okDecode or not decoded then return false end
+		if not okDecode or not decoded then return end
 
 		local okDecompress, decompressed = pcall(C_EncodingUtil.DecompressString, decoded, 0) -- Enum.CompressionMethod.Deflate = 0
-		if not okDecompress or not decompressed then return false end
+		if not okDecompress or not decompressed then return end
 
 		local okDeserialize, data = pcall(C_EncodingUtil.DeserializeCBOR, decompressed)
-		if not okDeserialize or type(data) ~= "table" then return false end
-		if data.version ~= sharingVersion or type(data.profile) ~= "table" then return false end
+		if not okDeserialize or type(data) ~= "table" then return end
+		if data.version ~= sharingVersion or type(data.profile) ~= "table" then return end
 
 		for k in next, defaultProfile do
 			if type(data.profile[k]) ~= "nil" then
 				importedProfile = data.profile
-				return true
+				return
 			end
 		end
-		return false
 	end
 
 	local function ImportProfile()
-		if not importedProfile then return end
+		local profileName = cap.db:GetCurrentProfile()
+		if not importTargetProfile then
+			return
+		end
+		if not importedProfile or importTargetProfile ~= profileName then
+			ClearImportState()
+			return
+		end
 		for k, defaultValue in next, defaultProfile do
 			local value = importedProfile[k]
 			if type(value) ~= "nil" then
@@ -125,7 +164,6 @@ do
 		end
 		ClearImportState()
 		cap.UpdateProfile()
-		local profileName = cap.db:GetCurrentProfile()
 		print("|cFF33FF99Capping|r: " .. L.importSuccess:format(profileName))
 	end
 
@@ -146,6 +184,11 @@ do
 		BOTTOM = L.BOTTOM,
 		BOTTOMRIGHT = L.BOTTOMRIGHT,
 	}
+	local horizontalAlignValues = {
+		LEFT = L.left,
+		CENTER = L.center,
+		RIGHT = L.right,
+	}
 
 	local barClickOptions = {
 		NONE = L.none,
@@ -155,6 +198,9 @@ do
 	local function SetBarClickOption(info, value)
 		cap.db.profile[info[#info]] = value
 		cap.UpdateBarClickState()
+	end
+	local function SetSimpleOption(info, value)
+		cap.db.profile[info[#info]] = value
 	end
 
 	local acOptions = {
@@ -229,16 +275,9 @@ do
 						width = 2,
 						values = LibSharedMedia:List(STATUSBAR),
 						itemControl = "DDI-Statusbar",
-						get = function()
-							for i, v in next, LibSharedMedia:List(STATUSBAR) do
-								if v == cap.db.profile.barTexture then return i end
-							end
-						end,
-						set = function(_, value)
-							local list = LibSharedMedia:List(STATUSBAR)
-							cap.db.profile.barTexture = list[value]
-							cap.UpdateProfile()
-						end,
+						arg = STATUSBAR,
+						get = GetMedia,
+						set = SetMedia,
 					},
 					borderSpacer = {
 						type = "description",
@@ -257,16 +296,9 @@ do
 						order = 6,
 						width = 1.5,
 						values = LibSharedMedia:List(BORDER),
-						get = function()
-							for i, v in next, LibSharedMedia:List(BORDER) do
-								if v == cap.db.profile.borderName then return i end
-							end
-						end,
-						set = function(_, value)
-							local list = LibSharedMedia:List(BORDER)
-							cap.db.profile.borderName = list[value]
-							cap.UpdateProfile()
-						end,
+						arg = BORDER,
+						get = GetMedia,
+						set = SetMedia,
 					},
 					borderColor = {
 						type = "color",
@@ -315,16 +347,9 @@ do
 						order = 12,
 						width = 1.5,
 						values = LibSharedMedia:List(BACKGROUND),
-						get = function()
-							for i, v in next, LibSharedMedia:List(BACKGROUND) do
-								if v == cap.db.profile.backgroundName then return i end
-							end
-						end,
-						set = function(_, value)
-							local list = LibSharedMedia:List(BACKGROUND)
-							cap.db.profile.backgroundName = list[value]
-							cap.UpdateProfile()
-						end,
+						arg = BACKGROUND,
+						get = GetMedia,
+						set = SetMedia,
 					},
 					backgroundColor = {
 						type = "color",
@@ -352,18 +377,8 @@ do
 						name = L.reset,
 						desc = L.resetDesc,
 						order = 16,
-						func = function()
-							cap.db.profile.spacing = defaultProfile.spacing
-							cap.db.profile.fill = defaultProfile.fill
-							cap.db.profile.barTexture = defaultProfile.barTexture
-							cap.db.profile.borderName = defaultProfile.borderName
-							cap.db.profile.borderColor = CopyTable(defaultProfile.borderColor)
-							cap.db.profile.borderSize = defaultProfile.borderSize
-							cap.db.profile.borderOffset = defaultProfile.borderOffset
-							cap.db.profile.backgroundName = defaultProfile.backgroundName
-							cap.db.profile.backgroundColor = CopyTable(defaultProfile.backgroundColor)
-							cap.UpdateProfile()
-						end,
+						arg = {"spacing", "fill", "barTexture", "borderName", "borderColor", "borderSize", "borderOffset", "backgroundName", "backgroundColor"},
+						func = ResetSettings,
 					},
 				},
 			},
@@ -379,16 +394,9 @@ do
 						width = 1,
 						values = LibSharedMedia:List(FONT),
 						itemControl = "DDI-Font",
-						get = function()
-							for i, v in next, LibSharedMedia:List(FONT) do
-								if v == cap.db.profile.font then return i end
-							end
-						end,
-						set = function(_, value)
-							local list = LibSharedMedia:List(FONT)
-							cap.db.profile.font = list[value]
-							cap.UpdateProfile()
-						end,
+						arg = FONT,
+						get = GetMedia,
+						set = SetMedia,
 					},
 					outline = {
 						type = "select",
@@ -431,16 +439,9 @@ do
 						name = L.alignText,
 						order = 7,
 						width = 1.5,
-						values = {
-							LEFT = L.left,
-							CENTER = L.center,
-							RIGHT = L.right,
-						},
-						set = function(_, value)
-							cap.db.profile.alignText = value
-							cap.db.profile.textOffsetX = defaultProfile.textOffsetX
-							cap.UpdateProfile()
-						end,
+						values = horizontalAlignValues,
+						arg = "textOffsetX",
+						set = SetTextAlign,
 						disabled = IsTextDisabled,
 					},
 					textOffsetX = {
@@ -488,16 +489,9 @@ do
 						name = L.alignTime,
 						order = 13,
 						width = 1.5,
-						values = {
-							LEFT = L.left,
-							CENTER = L.center,
-							RIGHT = L.right,
-						},
-						set = function(_, value)
-							cap.db.profile.alignTime = value
-							cap.db.profile.timeOffsetX = defaultProfile.timeOffsetX
-							cap.UpdateProfile()
-						end,
+						values = horizontalAlignValues,
+						arg = "timeOffsetX",
+						set = SetTextAlign,
 						disabled = IsTimeDisabled,
 					},
 					timeOffsetX = {
@@ -549,21 +543,8 @@ do
 						name = L.reset,
 						desc = L.resetDesc,
 						order = 19,
-						func = function()
-							cap.db.profile.font = defaultProfile.font
-							cap.db.profile.outline = defaultProfile.outline
-							cap.db.profile.monochrome = defaultProfile.monochrome
-							cap.db.profile.text = defaultProfile.text
-							cap.db.profile.alignText = defaultProfile.alignText
-							cap.db.profile.textOffsetX = defaultProfile.textOffsetX
-							cap.db.profile.textOffsetY = defaultProfile.textOffsetY
-							cap.db.profile.timeText = defaultProfile.timeText
-							cap.db.profile.alignTime = defaultProfile.alignTime
-							cap.db.profile.timeOffsetX = defaultProfile.timeOffsetX
-							cap.db.profile.timeOffsetY = defaultProfile.timeOffsetY
-							cap.db.profile.timeDecimals = defaultProfile.timeDecimals
-							cap.UpdateProfile()
-						end,
+						arg = {"font", "outline", "monochrome", "text", "alignText", "textOffsetX", "textOffsetY", "timeText", "alignTime", "timeOffsetX", "timeOffsetY", "timeDecimals"},
+						func = ResetSettings,
 					},
 				},
 			},
@@ -655,16 +636,8 @@ do
 						name = L.reset,
 						desc = L.resetDesc,
 						order = 10,
-						func = function()
-							cap.db.profile.icon = defaultProfile.icon
-							cap.db.profile.iconKeepAspectRatio = defaultProfile.iconKeepAspectRatio
-							cap.db.profile.alignIcon = defaultProfile.alignIcon
-							cap.db.profile.iconWidthOffset = defaultProfile.iconWidthOffset
-							cap.db.profile.iconZoom = defaultProfile.iconZoom
-							cap.db.profile.detachedIcon = defaultProfile.detachedIcon
-							cap.db.profile.iconOffset = defaultProfile.iconOffset
-							cap.UpdateProfile()
-						end,
+						arg = {"icon", "iconKeepAspectRatio", "alignIcon", "iconWidthOffset", "iconZoom", "detachedIcon", "iconOffset"},
+						func = ResetSettings,
 					},
 				},
 			},
@@ -753,13 +726,9 @@ do
 						step = 1,
 						order = 10,
 						width = 1.5,
-						get = function()
-							return cap.db.profile.position[3]
-						end,
-						set = function(_, value)
-							cap.db.profile.position[3] = value
-							cap.RefixPosition()
-						end,
+						arg = 3,
+						get = GetPosition,
+						set = SetPosition,
 					},
 					posy = {
 						type = "range",
@@ -772,20 +741,16 @@ do
 						step = 1,
 						order = 11,
 						width = 1.5,
-						get = function()
-							return cap.db.profile.position[4]
-						end,
-						set = function(_, value)
-							cap.db.profile.position[4] = value
-							cap.RefixPosition()
-						end,
+						arg = 4,
+						get = GetPosition,
+						set = SetPosition,
 					},
 					customAnchorPoint = {
 						type = "input",
-						get = function()
-							return cap.db.profile.position[5]
-						end,
+						arg = 5,
+						get = GetPosition,
 						set = function(_, value)
+							if value == cap.db.profile.position[5] then return end
 							if value ~= defaultProfile.position[5] then
 								cap.db.profile.position[1] = "CENTER"
 								cap.db.profile.position[2] = "CENTER"
@@ -794,10 +759,8 @@ do
 								cap.db.profile.position[5] = value
 							else
 								cap.db.profile.position = CopyTable(defaultProfile.position)
-								if cap.db.profile.copyCustomAnchorWidth then
-									cap.db.profile.copyCustomAnchorWidth = defaultProfile.copyCustomAnchorWidth
-									cap.db.profile.width = defaultProfile.width
-								end
+								cap.db.profile.copyCustomAnchorWidth = defaultProfile.copyCustomAnchorWidth
+								cap.db.profile.width = defaultProfile.width
 							end
 							cap.UpdateProfile()
 						end,
@@ -810,15 +773,9 @@ do
 					},
 					customAnchorPointSource = {
 						type = "select",
-						get = function()
-							return cap.db.profile.position[1]
-						end,
-						set = function(_, value)
-							if cap.IsValidFramePoint(value) then
-								cap.db.profile.position[1] = value
-								cap.UpdateProfile()
-							end
-						end,
+						arg = 1,
+						get = GetPosition,
+						set = SetPosition,
 						values = anchorPointValues,
 						name = L.sourcePoint,
 						order = 13,
@@ -827,15 +784,9 @@ do
 					},
 					customAnchorPointDestination = {
 						type = "select",
-						get = function()
-							return cap.db.profile.position[2]
-						end,
-						set = function(_, value)
-							if cap.IsValidFramePoint(value) then
-								cap.db.profile.position[2] = value
-								cap.UpdateProfile()
-							end
-						end,
+						arg = 2,
+						get = GetPosition,
+						set = SetPosition,
 						values = anchorPointValues,
 						name = L.destinationPoint,
 						order = 14,
@@ -873,16 +824,8 @@ do
 						name = L.reset,
 						desc = L.resetDesc,
 						order = 18,
-						func = function()
-							cap.db.profile.growUp = defaultProfile.growUp
-							cap.db.profile.fontSize = defaultProfile.fontSize
-							cap.db.profile.width = defaultProfile.width
-							cap.db.profile.height = defaultProfile.height
-							cap.db.profile.barHeightOffset = defaultProfile.barHeightOffset
-							cap.db.profile.position = CopyTable(defaultProfile.position)
-							cap.db.profile.copyCustomAnchorWidth = defaultProfile.copyCustomAnchorWidth
-							cap.UpdateProfile()
-						end,
+						arg = {"growUp", "fontSize", "width", "height", "barHeightOffset", "position", "copyCustomAnchorWidth"},
+						func = ResetSettings,
 					},
 				},
 			},
@@ -961,15 +904,8 @@ do
 						name = L.reset,
 						desc = L.resetDesc,
 						order = 9,
-						func = function()
-							cap.db.profile.colorText = CopyTable(defaultProfile.colorText)
-							cap.db.profile.colorTextShadow = CopyTable(defaultProfile.colorTextShadow)
-							cap.db.profile.colorAlliance = CopyTable(defaultProfile.colorAlliance)
-							cap.db.profile.colorHorde = CopyTable(defaultProfile.colorHorde)
-							cap.db.profile.colorQueue = CopyTable(defaultProfile.colorQueue)
-							cap.db.profile.colorOther = CopyTable(defaultProfile.colorOther)
-							cap.UpdateProfile()
-						end,
+						arg = {"colorText", "colorTextShadow", "colorAlliance", "colorHorde", "colorQueue", "colorOther"},
+						func = ResetSettings,
 					},
 				},
 			},
@@ -989,6 +925,7 @@ do
 						name = L.loudQueue,
 						desc = L.loudQueueDesc,
 						order = 2,
+						set = SetSimpleOption,
 					},
 					clickBarsHeader = {
 						type = "header",
@@ -1030,6 +967,7 @@ do
 						desc = L.autoTurnInDesc,
 						order = 8,
 						width = "full",
+						set = SetSimpleOption,
 					},
 					resetSpacer = {
 						type = "description",
@@ -1047,15 +985,8 @@ do
 						name = L.reset,
 						desc = L.resetDesc,
 						order = 11,
-						func = function()
-							cap.db.profile.queueBars = defaultProfile.queueBars
-							cap.db.profile.useMasterForQueue = defaultProfile.useMasterForQueue
-							cap.db.profile.barOnShift = defaultProfile.barOnShift
-							cap.db.profile.barOnControl = defaultProfile.barOnControl
-							cap.db.profile.barOnAlt = defaultProfile.barOnAlt
-							cap.db.profile.autoTurnIn = defaultProfile.autoTurnIn
-							cap.UpdateProfile()
-						end,
+						arg = {"queueBars", "useMasterForQueue", "barOnShift", "barOnControl", "barOnAlt", "autoTurnIn"},
+						func = ResetSettings,
 					},
 				},
 			},
@@ -1113,6 +1044,7 @@ do
 								end,
 								confirm = function()
 									local profileName = cap.db:GetCurrentProfile()
+									importTargetProfile = profileName
 									return L.confirmImport:format(profileName)
 								end,
 								func = ImportProfile,
@@ -1189,10 +1121,16 @@ do
 			f:EnableResize(false)
 			f:SetLayout("Fill")
 			f:SetCallback("OnClose", function(widget)
+				if acd.popup and acd.popup:IsShown() then
+					if acd.popup.cancel:IsShown() then
+						acd.popup.cancel:Click()
+					else
+						acd.popup:Hide()
+					end
+				end
 				ClearImportState()
 				currentlyOpenContainer = nil
 				configFrame = nil
-				widget:ReleaseChildren()
 				AceGUI:Release(widget)
 			end)
 
@@ -1204,7 +1142,6 @@ do
 
 			currentlyOpenContainer = container
 			acd:Open("Capping", container)
-			f:Show()
 		end
 	end
 end

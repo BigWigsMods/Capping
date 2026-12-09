@@ -1,17 +1,26 @@
 
-if GetLocale() ~= "ruRU" then return end
 local _, mod = ...
 local L = mod.L
 
 L.battleBegins = "Начало сражения"
 L.finalScore = "Финал: %d - %d"
+L.alliance = "Альянс"
+L.horde = "Орда"
+--L.youNeedBases = "You need %d |4base:bases;"
+--L.enemyNeedsBases = "Enemy needs %d |4base:bases;"
+--L.youveWon = "You've Won"
+--L.youveLost = "You've Lost"
+--L.tooltipWinConditions = "Win Conditions (%s)"
+--L.tooltipCurrentScore = "Current: %d - %d"
+--L.tooltipBasesNotEnough = "%d |4base:bases; won't be enough."
+--L.tooltipBasesCount = "%d |4base:bases;"
+--L.tooltipWinConditionRow = "Assault within %s (win in %s)"
+--L.tooltipBlitzWinIn = "Win in %s"
+--L.tooltipNoComeback = "Comeback is no longer possible."
+--L.nodeReset = "%s (Reset)"
 L.flagRespawns = "Появление Флагов"
+--L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Осталось"
-
-L.takenTheFlagTrigger = "^(.+) захватывает флаг!"
-L.hasTakenTheTrigger = "захватил"
-L.droppedTrigger = "уронил"
-L.capturedTheTrigger = "захватил"
 
 L.hordeGate = "Врата крепости Орды"
 L.allianceGate = "Врата крепости Альянса"
@@ -69,6 +78,10 @@ L.fangraal = "Фанграал"
 
 -- Arena
 --L.arenaStartTrigger = "The Arena battle has begun!" -- Needs to match the in game text exactly
---L.arenaStart60s = "One minute until the Arena battle begins!" -- Needs to match the in game text exactly
---L.arenaStart30s = "Thirty seconds until the Arena battle begins!" -- Needs to match the in game text exactly
---L.arenaStart15s = "Fifteen seconds until the Arena battle begins!" -- Needs to match the in game text exactly
+
+-- Temple of Kotmogu
+--L.greenOrb = "Green"
+--L.purpleOrb = "Purple"
+--L.blueOrb = "Blue"
+--L.orangeOrb = "Orange"
+--L.orbPointsBonus = "Orb Points x4"

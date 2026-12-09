@@ -1,17 +1,26 @@
 
-if GetLocale() ~= "zhTW" then return end
 local _, mod = ...
 local L = mod.L
 
 L.battleBegins = "開始"
 L.finalScore = "最終：%d - %d"
+L.alliance = "聯盟"
+L.horde = "部落"
+--L.youNeedBases = "You need %d |4base:bases;"
+--L.enemyNeedsBases = "Enemy needs %d |4base:bases;"
+--L.youveWon = "You've Won"
+--L.youveLost = "You've Lost"
+--L.tooltipWinConditions = "Win Conditions (%s)"
+--L.tooltipCurrentScore = "Current: %d - %d"
+--L.tooltipBasesNotEnough = "%d |4base:bases; won't be enough."
+--L.tooltipBasesCount = "%d |4base:bases;"
+--L.tooltipWinConditionRow = "Assault within %s (win in %s)"
+--L.tooltipBlitzWinIn = "Win in %s"
+--L.tooltipNoComeback = "Comeback is no longer possible."
+--L.nodeReset = "%s (Reset)"
 L.flagRespawns = "旗幟已重置"
+--L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "剩餘時間"
-
-L.takenTheFlagTrigger = "^(.+)已經奪走了旗幟!"
-L.hasTakenTheTrigger = "奪取了"
-L.droppedTrigger = "丟掉了"
-L.capturedTheTrigger = "佔據了"
 
 L.hordeGate = "部落大門"
 L.allianceGate = "聯盟大門"
@@ -43,10 +52,10 @@ L.anchorTooltipNote = "打開選項，並鎖定位置，就能隱藏此綠色移
 -- Wintergrasp
 L.damaged = "|cFF33FF99Capping|r: %s 受到攻擊"
 L.destroyed = "|cFF33FF99Capping|r: %s 被摧毀了"
-L.northEastKeep = "冬握保壘哨塔 (東北)"
-L.southEastKeep = "冬握保壘哨塔 (東南)"
-L.northWestKeep = "冬握保壘哨塔 (西北)"
-L.southWestKeep = "冬握保壘哨塔 (西南)"
+L.northEastKeep = "冬握堡壘哨塔 (東北)"
+L.southEastKeep = "冬握堡壘哨塔 (東南)"
+L.northWestKeep = "冬握堡壘哨塔 (西北)"
+L.southWestKeep = "冬握堡壘哨塔 (西南)"
 L.northWest = "西北城牆"
 L.southWest = "西南城牆"
 L.south = "南面城牆"
@@ -69,6 +78,10 @@ L.allianceGuardian = "聯盟守衛"
 
 -- Arena
 --L.arenaStartTrigger = "The Arena battle has begun!" -- Needs to match the in game text exactly
---L.arenaStart60s = "One minute until the Arena battle begins!" -- Needs to match the in game text exactly
---L.arenaStart30s = "Thirty seconds until the Arena battle begins!" -- Needs to match the in game text exactly
---L.arenaStart15s = "Fifteen seconds until the Arena battle begins!" -- Needs to match the in game text exactly
+
+-- Temple of Kotmogu
+--L.greenOrb = "Green"
+--L.purpleOrb = "Purple"
+--L.blueOrb = "Blue"
+--L.orangeOrb = "Orange"
+--L.orbPointsBonus = "Orb Points x4"

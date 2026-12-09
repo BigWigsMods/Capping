@@ -5,10 +5,19 @@
 
 local addonName, mod = ...
 local frame = CreateFrame("Frame", "CappingFrame", UIParent)
+local tooltip = CreateFrame("GameTooltip", "CappingTooltip", UIParent, "GameTooltipTemplate")
+local HideBarTooltip
 local L = mod.L
 mod.isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+mod.isForever = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
+mod.isVanilla = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC
+mod.isTBC = WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC
+mod.isWrath = WOW_PROJECT_ID == WOW_PROJECT_WRATH_CLASSIC
+mod.isCata = WOW_PROJECT_ID == WOW_PROJECT_CATACLYSM_CLASSIC
+mod.isMists = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
+mod.isClassic = not mod.isRetail and not mod.isForever
+mod.flavor = mod.isRetail and "retail" or mod.isForever and "forever" or mod.isVanilla and "vanilla" or mod.isTBC and "tbc" or mod.isWrath and "wrath" or mod.isCata and "cata" or mod.isMists and "mists" or "classic"
 --mod.isRetail = GetGameType() == "standard" -- XXX 12.1.7
-mod.isForever = not mod.isRetail
 
 local format, type = string.format, type
 local db, core
@@ -28,7 +37,6 @@ frame.minBarWidth = minBarWidth
 frame.maxBarWidth = maxBarWidth
 frame.minBarHeight = minBarHeight
 frame.maxBarHeight = maxBarHeight
-local backdropTbl = {}
 
 local function GetIconTexCoord(width, height, baseTexCoord)
 	local zoom = baseTexCoord and 1 or (1 - db.profile.iconZoom) -- Don't zoom POI/atlas icons since they don't have spell icon borders
@@ -66,7 +74,7 @@ local defaults = {
 		barTexture = "Blizzard Raid Bar",
 		outline = "NONE",
 		monochrome = false,
-		font = LibSharedMedia:GetDefault("font"),
+		font = LibSharedMedia:GetDefault(FONT),
 		width = 200,
 		height = 20,
 		barHeightOffset = 0,
@@ -118,6 +126,7 @@ do
 	local defaultProfile = defaults.profile
 	local activeAnchorFrame = nil
 	local hookedAnchorFrames = {}
+	local backdropTbl
 
 	local validFramePoints = {
 		["TOPLEFT"] = true, ["TOPRIGHT"] = true, ["BOTTOMLEFT"] = true, ["BOTTOMRIGHT"] = true,
@@ -131,7 +140,7 @@ do
 	local function IsValidFrame(frameName)
 		if type(frameName) ~= "string" then return false end
 		local targetFrame = _G[frameName]
-		if targetFrame == frame or frameName == "CappingTooltip" then return false end
+		if targetFrame == frame or targetFrame == tooltip then return false end
 		if type(targetFrame) ~= "table" or type(targetFrame.IsObjectType) ~= "function" or type(targetFrame.IsForbidden) ~= "function" or type(targetFrame.GetWidth) ~= "function" then
 			return false
 		else
@@ -155,18 +164,18 @@ do
 	end
 	frame.IsValidFrame = IsValidFrame
 
-	local IsValidMediaPath
+	local IsValidMedia
 	do
 		local IsKnownFile = C_UIFileAsset and C_UIFileAsset.IsKnownFile
-		function IsValidMediaPath(mediaPath)
+		function IsValidMedia(mediaType, mediaName)
+			local mediaPath = LibSharedMedia:IsValid(mediaType, mediaName) and LibSharedMedia:Fetch(mediaType, mediaName)
 			if type(mediaPath) ~= "string" then
 				return false
 			elseif IsKnownFile then
 				local result = IsKnownFile(mediaPath)
 				return result
-			else
-				return true
 			end
+			return true
 		end
 	end
 
@@ -209,21 +218,15 @@ do
 		end
 	end
 
-	local function HookScript(self, width)
+	local function OnAnchorSizeChanged(self, width)
 		if self == activeAnchorFrame then
-			width = math.floor(width+0.5)
-			if width < minBarWidth then
-				width = minBarWidth
-			elseif width > maxBarWidth then
-				width = maxBarWidth
-			end
+			width = math.min(maxBarWidth, math.max(minBarWidth, math.floor(width + 0.5)))
 			if width ~= db.profile.width then
 				db.profile.width = width
 				frame:SetWidth(width)
 				for bar in next, activeBars do
 					bar:SetWidth(width)
 				end
-				frame.RearrangeBars()
 				NotifyOptions()
 			end
 		end
@@ -367,6 +370,9 @@ do
 		or type(pos[3]) ~= "number" or type(pos[4]) ~= "number"
 		or not IsValidFramePoint(pos[1]) or not IsValidFramePoint(pos[2])
 		or pos[3] < -10000 or pos[3] > 10000 or pos[4] < -10000 or pos[4] > 10000 then
+			if db.profile.copyCustomAnchorWidth or pos[5] ~= defaultProfile.position[5] then
+				db.profile.width = defaultProfile.width
+			end
 			db.profile.position = CopyTable(defaultProfile.position)
 			db.profile.copyCustomAnchorWidth = defaultProfile.copyCustomAnchorWidth
 		else
@@ -385,27 +391,19 @@ do
 	end
 
 	local function ValidateMediaSettings()
-		local fontPath = LibSharedMedia:IsValid(FONT, db.profile.font) and LibSharedMedia:Fetch(FONT, db.profile.font)
-		if not fontPath or not IsValidMediaPath(fontPath) then
+		if not IsValidMedia(FONT, db.profile.font) then
 			db.profile.font = defaultProfile.font
 		end
-		local texturePath = LibSharedMedia:IsValid(STATUSBAR, db.profile.barTexture) and LibSharedMedia:Fetch(STATUSBAR, db.profile.barTexture)
-		if not texturePath or not IsValidMediaPath(texturePath) then
+		if not IsValidMedia(STATUSBAR, db.profile.barTexture) then
 			db.profile.barTexture = defaultProfile.barTexture
 		end
-		if db.profile.borderName ~= "None" then
-			local borderPath = LibSharedMedia:IsValid(BORDER, db.profile.borderName) and LibSharedMedia:Fetch(BORDER, db.profile.borderName)
-			if not borderPath or not IsValidMediaPath(borderPath) then
-				db.profile.borderName = defaultProfile.borderName -- If the border is suddenly invalid then reset the size and offset also
-				db.profile.borderSize = defaultProfile.borderSize
-				db.profile.borderOffset = defaultProfile.borderOffset
-			end
+		if db.profile.borderName ~= "None" and not IsValidMedia(BORDER, db.profile.borderName) then
+			db.profile.borderName = defaultProfile.borderName -- If the border is suddenly invalid then reset the size and offset also
+			db.profile.borderSize = defaultProfile.borderSize
+			db.profile.borderOffset = defaultProfile.borderOffset
 		end
-		if db.profile.backgroundName ~= "None" then
-			local backgroundPath = LibSharedMedia:IsValid(BACKGROUND, db.profile.backgroundName) and LibSharedMedia:Fetch(BACKGROUND, db.profile.backgroundName)
-			if not backgroundPath or not IsValidMediaPath(backgroundPath) then
-				db.profile.backgroundName = defaultProfile.backgroundName
-			end
+		if db.profile.backgroundName ~= "None" and not IsValidMedia(BACKGROUND, db.profile.backgroundName) then
+			db.profile.backgroundName = defaultProfile.backgroundName
 		end
 	end
 
@@ -419,7 +417,7 @@ do
 			elseif db.profile.copyCustomAnchorWidth then
 				local targetFrame = _G[db.profile.position[5]]
 				if not hookedAnchorFrames[targetFrame] then
-					local success = pcall(frame.HookScript, targetFrame, "OnSizeChanged", HookScript)
+					local success = pcall(frame.HookScript, targetFrame, "OnSizeChanged", OnAnchorSizeChanged)
 					if not success then
 						db.profile.copyCustomAnchorWidth = defaultProfile.copyCustomAnchorWidth
 						db.profile.width = defaultProfile.width
@@ -429,13 +427,7 @@ do
 				end
 				activeAnchorFrame = targetFrame
 
-				local width = math.floor(targetFrame:GetWidth()+0.5)
-				if width < minBarWidth then
-					width = minBarWidth
-				elseif width > maxBarWidth then
-					width = maxBarWidth
-				end
-				db.profile.width = width
+				db.profile.width = math.min(maxBarWidth, math.max(minBarWidth, math.floor(targetFrame:GetWidth() + 0.5)))
 			end
 		elseif db.profile.copyCustomAnchorWidth then
 			db.profile.copyCustomAnchorWidth = defaultProfile.copyCustomAnchorWidth
@@ -464,6 +456,17 @@ do
 		}
 	end
 
+	local function ApplyBackdrop(backdropFrame)
+		backdropFrame:Show()
+		backdropFrame:SetBackdrop(backdropTbl)
+		if db.profile.backgroundName ~= "None" then
+			backdropFrame:SetBackdropColor(db.profile.backgroundColor[1], db.profile.backgroundColor[2], db.profile.backgroundColor[3], db.profile.backgroundColor[4])
+		end
+		if db.profile.borderName ~= "None" then
+			backdropFrame:SetBackdropBorderColor(db.profile.borderColor[1], db.profile.borderColor[2], db.profile.borderColor[3], db.profile.borderColor[4])
+		end
+	end
+
 	function ApplyBarLayout(bar)
 		local height = db.profile.height
 		local iconWidth = height
@@ -473,39 +476,31 @@ do
 		end
 
 		local barHeightOffset = 0
-		if db.profile.icon and db.profile.detachedIcon then
-			barHeightOffset = db.profile.barHeightOffset
-			if -barHeightOffset >= height then
-				barHeightOffset = 0
+		if db.profile.icon and (db.profile.detachedIcon or db.profile.iconWidthOffset ~= 0) then
+			if db.profile.detachedIcon then
+				barHeightOffset = db.profile.barHeightOffset
+				if -barHeightOffset >= height then
+					barHeightOffset = 0
+				end
+				bar.candyBarIconFrame:ClearAllPoints()
+				if db.profile.alignIcon == "LEFT" then
+					bar.candyBarIconFrame:SetPoint("TOPLEFT", bar, "TOPLEFT", -db.profile.iconOffset, 0)
+					bar.candyBarIconFrame:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -db.profile.iconOffset, 0)
+				else
+					bar.candyBarIconFrame:SetPoint("TOPRIGHT", bar, "TOPRIGHT", db.profile.iconOffset, 0)
+					bar.candyBarIconFrame:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", db.profile.iconOffset, 0)
+				end
 			end
-			bar.candyBarIconFrame:ClearAllPoints()
 			bar.candyBarBar:ClearAllPoints()
 			if db.profile.alignIcon == "LEFT" then
-				bar.candyBarIconFrame:SetPoint("TOPLEFT", bar, "TOPLEFT", -db.profile.iconOffset, 0)
-				bar.candyBarIconFrame:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -db.profile.iconOffset, 0)
 				bar.candyBarBar:SetPoint("TOPLEFT", bar, "TOPLEFT", iconWidth, barHeightOffset)
 				bar.candyBarBar:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", iconWidth, 0)
 				bar.candyBarBar:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, barHeightOffset)
 				bar.candyBarBar:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
 			else
-				bar.candyBarIconFrame:SetPoint("TOPRIGHT", bar, "TOPRIGHT", db.profile.iconOffset, 0)
-				bar.candyBarIconFrame:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", db.profile.iconOffset, 0)
 				bar.candyBarBar:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -iconWidth, barHeightOffset)
 				bar.candyBarBar:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -iconWidth, 0)
 				bar.candyBarBar:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, barHeightOffset)
-				bar.candyBarBar:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
-			end
-		elseif db.profile.icon and db.profile.iconWidthOffset ~= 0 then
-			bar.candyBarBar:ClearAllPoints()
-			if db.profile.alignIcon == "LEFT" then
-				bar.candyBarBar:SetPoint("TOPLEFT", bar, "TOPLEFT", iconWidth, 0)
-				bar.candyBarBar:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", iconWidth, 0)
-				bar.candyBarBar:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
-				bar.candyBarBar:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
-			else
-				bar.candyBarBar:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -iconWidth, 0)
-				bar.candyBarBar:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -iconWidth, 0)
-				bar.candyBarBar:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
 				bar.candyBarBar:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
 			end
 		end
@@ -526,35 +521,16 @@ do
 				border:SetPoint("BOTTOMRIGHT", bar.candyBarBar, "BOTTOMRIGHT", borderOffset, -borderOffset)
 				local iconBorder = bar.candyBarIconFrameBackdrop
 				iconBorder:ClearAllPoints()
-				if db.profile.alignIcon == "LEFT" then
-					iconBorder:SetPoint("TOPLEFT", bar, "TOPLEFT", -db.profile.iconOffset - borderOffset, borderOffset)
-					iconBorder:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", -db.profile.iconOffset + iconWidth + borderOffset, -borderOffset)
-				else
-					iconBorder:SetPoint("TOPLEFT", bar, "TOPRIGHT", db.profile.iconOffset - iconWidth - borderOffset, borderOffset)
-					iconBorder:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", db.profile.iconOffset + borderOffset, -borderOffset)
-				end
-				iconBorder:Show()
-				iconBorder:SetBackdrop(backdropTbl)
-				if db.profile.backgroundName ~= "None" then
-					iconBorder:SetBackdropColor(db.profile.backgroundColor[1], db.profile.backgroundColor[2], db.profile.backgroundColor[3], db.profile.backgroundColor[4])
-				end
-				if db.profile.borderName ~= "None" then
-					iconBorder:SetBackdropBorderColor(db.profile.borderColor[1], db.profile.borderColor[2], db.profile.borderColor[3], db.profile.borderColor[4])
-				end
+				iconBorder:SetPoint("TOPLEFT", bar.candyBarIconFrame, "TOPLEFT", -borderOffset, borderOffset)
+				iconBorder:SetPoint("BOTTOMRIGHT", bar.candyBarIconFrame, "BOTTOMRIGHT", borderOffset, -borderOffset)
+				ApplyBackdrop(iconBorder)
 			else
 				bar.candyBarIconFrameBackdrop:ClearBackdrop()
 				bar.candyBarIconFrameBackdrop:Hide()
 				border:SetPoint("TOPLEFT", bar, "TOPLEFT", -borderOffset, borderOffset)
 				border:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", borderOffset, -borderOffset)
 			end
-			border:Show()
-			border:SetBackdrop(backdropTbl)
-			if db.profile.backgroundName ~= "None" then
-				border:SetBackdropColor(db.profile.backgroundColor[1], db.profile.backgroundColor[2], db.profile.backgroundColor[3], db.profile.backgroundColor[4])
-			end
-			if db.profile.borderName ~= "None" then
-				border:SetBackdropBorderColor(db.profile.borderColor[1], db.profile.borderColor[2], db.profile.borderColor[3], db.profile.borderColor[4])
-			end
+			ApplyBackdrop(border)
 		else
 			bar.candyBarBackdrop:ClearBackdrop()
 			bar.candyBarBackdrop:Hide()
@@ -614,6 +590,9 @@ do
 					bar.candyBarDuration:ClearText()
 					bar.candyBarDuration:SetText(durationText)
 				end
+			elseif bar:IsTimeVisible() then
+				bar.candyBarDuration:ClearText()
+				bar.durationBinding:UpdateFontString()
 			end
 
 			local baseTexCoord = bar:Get("capping:icontexcoord")
@@ -656,8 +635,41 @@ end
 do
 	local API = {}
 	local public = {}
+	local baseCaptureTimeSeconds = 0
+	local RefreshScoreAndWinBars
+	local HasPendingBlitzResetWidget, RestorePendingBlitzResetBars
+	local hordeFaction = L.horde == "Horde" and "Horde" or "Horde/"..L.horde
+	local allianceFaction = L.alliance == "Alliance" and "Alliance" or "Alliance/"..L.alliance
+	local function CancelTimer(timer)
+		if timer then
+			timer:Cancel()
+		end
+	end
+	local function SuppressBarChat() end
+	local function FormatBarReportWithoutTime(bar)
+		local label = bar:GetLabel()
+		local englishName = bar:Get("capping:englishname")
+		if englishName and englishName ~= label then
+			label = englishName .."/".. label
+		end
+		local colorid = bar:Get("capping:colorid")
+		local faction = colorid == "colorHorde" and hordeFaction or colorid == "colorAlliance" and allianceFaction or nil
+		if faction then
+			return format("%s (%s)", label, faction)
+		end
+		return label
+	end
+	local function ConfigurePausedBar(bar, customChat)
+		bar:Pause()
+		bar:SetFill(false)
+		bar:SetTimeVisibility(false)
+		bar:Set("capping:customchat", customChat == true and FormatBarReportWithoutTime or customChat or SuppressBarChat)
+	end
+	function API:PauseBar(bar, customChat)
+		ConfigurePausedBar(bar, customChat)
+	end
 	do
-		local BarOnEnter, ClearBarClickProxy, IsClickModifierDown, EnsureModifierEvent, UnregisterModifierEvent
+		local BarOnEnter, BarOnLeave, ClearBarClickProxy, GetActiveClickChannel, SyncModifierEvent
 		do
 			local clickProxy = CreateFrame("Button", nil, frame, "InsecureActionButtonTemplate")
 			clickProxy:Hide()
@@ -666,46 +678,65 @@ do
 			clickProxy:SetAttribute("type", "macro")
 
 			local modifierEventRegistered = false
+			local NewTicker = C_Timer.NewTicker
+			local tooltipBar = nil
+			local tooltipTicker = nil
 
-			local function HasClickModifierEnabled()
-				return db.profile.barOnShift ~= "NONE" or db.profile.barOnControl ~= "NONE" or db.profile.barOnAlt ~= "NONE"
+			function HideBarTooltip(bar)
+				if tooltipBar and (not bar or tooltipBar == bar) then
+					tooltipBar = nil
+					tooltipTicker = CancelTimer(tooltipTicker)
+					tooltip:Hide()
+				end
 			end
 
-			function IsClickModifierDown()
-				return (db.profile.barOnShift ~= "NONE" and IsShiftKeyDown())
-					or (db.profile.barOnControl ~= "NONE" and IsControlKeyDown())
-					or (db.profile.barOnAlt ~= "NONE" and IsAltKeyDown())
+			local function RefreshBarTooltip()
+				if not tooltipBar or not activeBars[tooltipBar] then
+					HideBarTooltip()
+					return
+				end
+				local tooltipFunc = tooltipBar:Get("capping:tooltip")
+				if not tooltipFunc then
+					HideBarTooltip()
+					return
+				end
+				local centerX = tooltipBar:GetCenter()
+				local anchor = (centerX and centerX > UIParent:GetWidth() * 0.5) and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
+				tooltip:SetOwner(tooltipBar, anchor)
+				tooltipFunc(tooltip, tooltipBar)
+				if tooltip:NumLines() > 0 then
+					tooltip:Show()
+				else
+					tooltip:Hide()
+				end
+			end
+
+			function GetActiveClickChannel()
+				if db.profile.barOnShift ~= "NONE" and IsShiftKeyDown() then
+					return db.profile.barOnShift
+				elseif db.profile.barOnControl ~= "NONE" and IsControlKeyDown() then
+					return db.profile.barOnControl
+				elseif db.profile.barOnAlt ~= "NONE" and IsAltKeyDown() then
+					return db.profile.barOnAlt
+				end
 			end
 
 			local function UpdateBarMouseState()
-				local enabled = IsClickModifierDown()
+				local enabled = GetActiveClickChannel() ~= nil
 				if not enabled then
 					ClearBarClickProxy()
 				end
 				for bar in next, activeBars do
-					bar:EnableMouse(enabled)
+					bar:SetMouseMotionEnabled(enabled or bar:Get("capping:tooltip") ~= nil)
 					if enabled and not clickProxy.bar and bar:IsMouseOver() then
 						BarOnEnter(bar)
 					end
 				end
 			end
 
-			function EnsureModifierEvent()
-				if not modifierEventRegistered and HasClickModifierEnabled() then
-					modifierEventRegistered = true
-					core:RegisterEvent("MODIFIER_STATE_CHANGED", UpdateBarMouseState)
-				end
-			end
-
-			function UnregisterModifierEvent()
-				if modifierEventRegistered and not next(activeBars) then
-					modifierEventRegistered = false
-					core:UnregisterEvent("MODIFIER_STATE_CHANGED")
-				end
-			end
-
-			frame.UpdateBarClickState = function()
-				local shouldListen = next(activeBars) ~= nil and HasClickModifierEnabled()
+			function SyncModifierEvent()
+				local shouldListen = next(activeBars) ~= nil
+					and (db.profile.barOnShift ~= "NONE" or db.profile.barOnControl ~= "NONE" or db.profile.barOnAlt ~= "NONE")
 				if shouldListen and not modifierEventRegistered then
 					modifierEventRegistered = true
 					core:RegisterEvent("MODIFIER_STATE_CHANGED", UpdateBarMouseState)
@@ -713,17 +744,19 @@ do
 					modifierEventRegistered = false
 					core:UnregisterEvent("MODIFIER_STATE_CHANGED")
 				end
+			end
+
+			frame.UpdateBarClickState = function()
+				SyncModifierEvent()
 				UpdateBarMouseState()
 			end
 
 			local channelSlash = {
 				SAY = _G.SLASH_SAY1,
-				INSTANCE_CHAT = _G.SLASH_INSTANCE_CHAT1,
+				INSTANCE_CHAT = _G.SLASH_INSTANCE_CHAT1 or _G.SLASH_INSTANCE_CHAT3,
 				RAID = _G.SLASH_RAID1,
 				PARTY = _G.SLASH_PARTY1,
 			}
-			local hordeFaction = _G.FACTION_HORDE == "Horde" and "Horde" or "Horde/".._G.FACTION_HORDE
-			local allianceFaction = _G.FACTION_ALLIANCE == "Alliance" and "Alliance" or "Alliance/".._G.FACTION_ALLIANCE
 
 			local function BuildReportMacroText(bar, channel)
 				if not activeBars[bar] then return end
@@ -745,18 +778,8 @@ do
 					if not timeLeft:find("[:%.]") then
 						timeLeft = #timeLeft == 1 and "0:0"..timeLeft or "0:"..timeLeft
 					end
-					local label = bar:GetLabel()
-					local englishName = bar:Get("capping:englishname")
-					if englishName and englishName ~= label then
-						label = englishName .."/".. label
-					end
-					local colorid = bar:Get("capping:colorid")
-					local faction = colorid == "colorHorde" and hordeFaction or colorid == "colorAlliance" and allianceFaction or nil
-					if faction then
-						return format("%s Capping: %s - %s (%s)", slash, timeLeft, label, faction)
-					else
-						return format("%s Capping: %s - %s", slash, timeLeft, label)
-					end
+					local reportText = FormatBarReportWithoutTime(bar)
+					return format("%s Capping: %s - %s", slash, timeLeft, reportText)
 				else
 					local msg = custom(bar)
 					if msg then
@@ -771,15 +794,14 @@ do
 					self:SetAttribute("macrotext", nil)
 					return
 				end
-				local channel
-				if IsShiftKeyDown() and db.profile.barOnShift ~= "NONE" then
-					channel = db.profile.barOnShift
-				elseif IsControlKeyDown() and db.profile.barOnControl ~= "NONE" then
-					channel = db.profile.barOnControl
-				elseif IsAltKeyDown() and db.profile.barOnAlt ~= "NONE" then
-					channel = db.profile.barOnAlt
-				end
+				local channel = GetActiveClickChannel()
 				if not channel then
+					self:SetAttribute("macrotext", nil)
+					UpdateBarMouseState()
+					return
+				end
+				local macroText = BuildReportMacroText(bar, channel)
+				if not macroText then
 					self:SetAttribute("macrotext", nil)
 					return
 				end
@@ -788,7 +810,6 @@ do
 					print(L.cannotReportInCombat)
 					return
 				end
-				local macroText = BuildReportMacroText(bar, channel)
 				self:SetAttribute("macrotext", macroText)
 			end)
 
@@ -796,16 +817,23 @@ do
 				self:SetAttribute("macrotext", nil)
 			end)
 
-			clickProxy:SetScript("OnLeave", function(self)
-				self.bar = nil
-				self:SetAttribute("macrotext", nil)
-				self:Hide()
-				self:ClearAllPoints()
+			clickProxy:SetScript("OnLeave", function()
+				ClearBarClickProxy()
 			end)
 
 			function BarOnEnter(bar)
-				if not IsClickModifierDown() then
-					UpdateBarMouseState()
+				local hasTooltip = bar:Get("capping:tooltip")
+				if hasTooltip and activeBars[bar] then
+					tooltipBar = bar
+					RefreshBarTooltip()
+					if not tooltipTicker then
+						tooltipTicker = NewTicker(0.5, RefreshBarTooltip)
+					end
+				end
+				if not GetActiveClickChannel() then
+					if not hasTooltip then
+						UpdateBarMouseState()
+					end
 					return
 				end
 				clickProxy.bar = bar
@@ -817,12 +845,22 @@ do
 				clickProxy:Show()
 			end
 
+			function BarOnLeave(bar)
+				if clickProxy.bar ~= bar then
+					HideBarTooltip(bar)
+				end
+			end
+
 			function ClearBarClickProxy(bar)
 				if clickProxy.bar and (not bar or clickProxy.bar == bar) then
+					local prevBar = clickProxy.bar
 					clickProxy.bar = nil
 					clickProxy:SetAttribute("macrotext", nil)
 					clickProxy:Hide()
 					clickProxy:ClearAllPoints()
+					if not prevBar:IsMouseOver() then
+						HideBarTooltip(prevBar)
+					end
 				end
 			end
 		end
@@ -831,11 +869,11 @@ do
 		do
 			-- Ripped from BigWigs bar sorter
 			local function barSorter(a, b)
-				local idA = a:Get("capping:priority")
-				local idB = b:Get("capping:priority")
-				if idA and not idB then
+				local priorityA = a:Get("capping:priority")
+				local priorityB = b:Get("capping:priority")
+				if priorityA and not priorityB then
 					return true
-				elseif idB and not idA then
+				elseif priorityB and not priorityA then
 					return
 				else
 					return a:GetRemainingTime() < b:GetRemainingTime()
@@ -849,9 +887,9 @@ do
 				table.sort(tmp, barSorter)
 				local lastBar = nil
 				local up = db.profile.growUp
+				local spacing = db.profile.spacing
 				for i = 1, #tmp do
 					local bar = tmp[i]
-					local spacing = db.profile.spacing
 					bar:ClearAllPoints()
 					if up then
 						if lastBar then -- Growing from a bar
@@ -916,9 +954,12 @@ do
 			bar:SetIconPosition(db.profile.alignIcon)
 			bar:SetFill(db.profile.fill)
 			bar:SetScript("OnEnter", BarOnEnter)
-			local clickEnabled = IsClickModifierDown()
-			bar:EnableMouse(clickEnabled)
-			EnsureModifierEvent()
+			bar:SetScript("OnLeave", BarOnLeave)
+			bar:EnableMouse(false)
+			if GetActiveClickChannel() then
+				bar:SetMouseMotionEnabled(true)
+			end
+			SyncModifierEvent()
 			bar:Start(maxBarTime)
 			local iconWidth = ApplyBarLayout(bar)
 			bar:SetLabel(name)
@@ -927,6 +968,28 @@ do
 			return bar
 		end
 		public.StartBar = API.StartBar
+
+		function API:SetBarTooltip(bar, tooltipFunc)
+			bar:Set("capping:tooltip", tooltipFunc)
+			if tooltipFunc then
+				bar:SetMouseMotionEnabled(true)
+				if bar:IsMouseOver() then
+					BarOnEnter(bar)
+				end
+			else
+				HideBarTooltip(bar)
+				local clickEnabled = GetActiveClickChannel() ~= nil
+				bar:SetMouseMotionEnabled(clickEnabled)
+			end
+		end
+
+		local function OnBarStopped()
+			if next(activeBars) then
+				RearrangeBars()
+			else
+				SyncModifierEvent()
+			end
+		end
 
 		function API:StopBar(text)
 			local dirty = nil
@@ -938,11 +1001,7 @@ do
 				end
 			end
 			if dirty then
-				if next(activeBars) then
-					RearrangeBars()
-				else
-					UnregisterModifierEvent()
-				end
+				OnBarStopped()
 			end
 		end
 		public.StopBar = API.StopBar
@@ -951,47 +1010,26 @@ do
 		function API:StopBarByData(data, value)
 			local dirty = nil
 			for bar in next, activeBars do
-				if bar:Get(data) == value then
+				local barValue = bar:Get(data)
+				if barValue ~= nil and (value == nil or barValue == value) then
 					activeBars[bar] = nil
 					bar:Stop()
 					dirty = true
 				end
 			end
 			if dirty then
-				if next(activeBars) then
-					RearrangeBars()
-				else
-					UnregisterModifierEvent()
-				end
-			end
-		end
-
-		function API:StopBarContainingData(data)
-			local dirty = nil
-			for bar in next, activeBars do
-				if bar:Get(data) then
-					activeBars[bar] = nil
-					bar:Stop()
-					dirty = true
-				end
-			end
-			if dirty then
-				if next(activeBars) then
-					RearrangeBars()
-				else
-					UnregisterModifierEvent()
-				end
+				OnBarStopped()
 			end
 		end
 
 		candy.RegisterCallback(API, "LibCandyBar_Stop", function(_, bar)
 			ClearBarClickProxy(bar)
+			HideBarTooltip(bar)
 			if activeBars[bar] then
 				activeBars[bar] = nil
-				if next(activeBars) then
-					RearrangeBars()
-				else
-					UnregisterModifierEvent()
+				OnBarStopped()
+				if bar:Get("capping:poiid") or bar:Get("capping:poireset") then
+					RefreshScoreAndWinBars()
 				end
 			end
 		end)
@@ -1001,7 +1039,7 @@ do
 				activeBars[bar] = nil
 				bar:Stop()
 			end
-			UnregisterModifierEvent()
+			SyncModifierEvent()
 		end
 	end
 
@@ -1052,9 +1090,12 @@ do
 		zoneIds[id] = self
 	end
 
-	local Timer = C_Timer.After
+	local NewTimer = C_Timer.NewTimer
 	function API:Timer(duration, func)
-		Timer(duration, func)
+		return NewTimer(duration, func)
+	end
+	function API:CancelTimer(timer)
+		CancelTimer(timer)
 	end
 
 	do
@@ -1062,141 +1103,113 @@ do
 			"target", "targettarget",
 			"mouseover", "mouseovertarget",
 			"focus", "focustarget",
-			"nameplate1", "nameplate2", "nameplate3", "nameplate4", "nameplate5", "nameplate6", "nameplate7", "nameplate8", "nameplate9", "nameplate10",
-			"nameplate11", "nameplate12", "nameplate13", "nameplate14", "nameplate15", "nameplate16", "nameplate17", "nameplate18", "nameplate19", "nameplate20",
-			"nameplate21", "nameplate22", "nameplate23", "nameplate24", "nameplate25", "nameplate26", "nameplate27", "nameplate28", "nameplate29", "nameplate30",
-			"nameplate31", "nameplate32", "nameplate33", "nameplate34", "nameplate35", "nameplate36", "nameplate37", "nameplate38", "nameplate39", "nameplate40",
 		}
-		local unitTable2 = {
-			"nameplate1target", "nameplate2target", "nameplate3target", "nameplate4target", "nameplate5target",
-			"nameplate6target", "nameplate7target", "nameplate8target", "nameplate9target", "nameplate10target",
-			"nameplate11target", "nameplate12target", "nameplate13target", "nameplate14target", "nameplate15target",
-			"nameplate16target", "nameplate17target", "nameplate18target", "nameplate19target", "nameplate20target",
-			"nameplate21target", "nameplate22target", "nameplate23target", "nameplate24target", "nameplate25target",
-			"nameplate26target", "nameplate27target", "nameplate28target", "nameplate29target", "nameplate30target",
-			"nameplate31target", "nameplate32target", "nameplate33target", "nameplate34target", "nameplate35target",
-			"nameplate36target", "nameplate37target", "nameplate38target", "nameplate39target", "nameplate40target",
-		}
-		local unitTable3 = {
-			"raid1target", "raid2target", "raid3target", "raid4target", "raid5target",
-			"raid6target", "raid7target", "raid8target", "raid9target", "raid10target",
-			"raid11target", "raid12target", "raid13target", "raid14target", "raid15target",
-			"raid16target", "raid17target", "raid18target", "raid19target", "raid20target",
-			"raid21target", "raid22target", "raid23target", "raid24target", "raid25target",
-			"raid26target", "raid27target", "raid28target", "raid29target", "raid30target",
-			"raid31target", "raid32target", "raid33target", "raid34target", "raid35target",
-			"raid36target", "raid37target", "raid38target", "raid39target", "raid40target"
-		}
-		local collection, reset, blocked, started = {}, {}, {}, false
+		local unitTable2, unitTable3 = {}, {}
+		for i = 1, 40 do
+			unitTable1[#unitTable1 + 1] = "nameplate" .. i
+			unitTable2[i] = "nameplate" .. i .. "target"
+			unitTable3[i] = "raid" .. i .. "target"
+		end
+		local collection, hpBars, reset, blocked, started = {}, {}, {}, {}, false
 		local count1, count2, count3 = #unitTable1, #unitTable2, #unitTable3
 		local UnitGUID, strsplit = UnitGUID, strsplit
 		local UnitHealth, UnitHealthMax = UnitHealth, UnitHealthMax
 		local SendAddonMessage = C_ChatInfo.SendAddonMessage
+		local scanTimer, parse2Timer, parse3Timer = nil, nil, nil
 		local curMod = nil
 
-		local function parse2()
-			if started then
-				for i = 1, count2 do
-					local unit = unitTable2[i]
-					local guid = UnitGUID(unit)
-					if guid then
-						local _, _, _, _, _, strid = strsplit("-", guid)
-						if strid and collection[strid] and not blocked[strid] then
-							local maxHP = UnitHealthMax(unit)
-							if maxHP > 0 then
-								blocked[strid] = true
-								local hp = UnitHealth(unit) / maxHP * 100
-								SendAddonMessage("Capping", format("%s:%.1f", strid, hp), "INSTANCE_CHAT")
-							end
+		local function ScanUnitTable(unitTable, count)
+			for i = 1, count do
+				local unit = unitTable[i]
+				local guid = UnitGUID(unit)
+				if guid then
+					local _, _, _, _, _, strid = strsplit("-", guid)
+					if strid and collection[strid] and not blocked[strid] then
+						local maxHP = UnitHealthMax(unit)
+						if maxHP > 0 then
+							blocked[strid] = true
+							local hp = UnitHealth(unit) / maxHP * 100
+							SendAddonMessage("Capping", format("%s:%.1f", strid, hp), "INSTANCE_CHAT")
 						end
 					end
 				end
+			end
+		end
+
+		local function parse2()
+			parse2Timer = nil
+			if started then
+				ScanUnitTable(unitTable2, count2)
 			end
 		end
 		local function parse3()
+			parse3Timer = nil
 			if started then
-				for i = 1, count3 do
-					local unit = unitTable3[i]
-					local guid = UnitGUID(unit)
-					if guid then
-						local _, _, _, _, _, strid = strsplit("-", guid)
-						if strid and collection[strid] and not blocked[strid] then
-							local maxHP = UnitHealthMax(unit)
-							if maxHP > 0 then
-								blocked[strid] = true
-								local hp = UnitHealth(unit) / maxHP * 100
-								SendAddonMessage("Capping", format("%s:%.1f", strid, hp), "INSTANCE_CHAT")
-							end
-						end
-					end
-				end
+				ScanUnitTable(unitTable3, count3)
 			end
 		end
 		local function HealthScan()
+			scanTimer = nil
 			if started then
-				Timer(1, HealthScan)
-				Timer(0.01, parse2) -- Break up parsing
-				Timer(0.02, parse3)
+				CancelTimer(parse2Timer)
+				CancelTimer(parse3Timer)
+				scanTimer = NewTimer(1, HealthScan)
+				parse2Timer = NewTimer(0.01, parse2) -- Break up parsing
+				parse3Timer = NewTimer(0.02, parse3)
 
 				for id, counter in next, reset do
 					reset[id] = counter + 1
 					if counter > 20 then
-						local tbl = collection[id]:Get("capping:hpdata")
-						collection[id]:Stop()
+						local bar = hpBars[id]
+						if bar and activeBars[bar] then
+							bar:Stop()
+						end
+						hpBars[id] = nil
 						reset[id] = nil
-						collection[id] = tbl
 					end
 				end
 
-				for k in next, blocked do
-					blocked[k] = nil
-				end
-				for i = 1, count1 do
-					local unit = unitTable1[i]
-					local guid = UnitGUID(unit)
-					if guid then
-						local _, _, _, _, _, strid = strsplit("-", guid)
-						if strid and collection[strid] and not blocked[strid] then
-							local maxHP = UnitHealthMax(unit)
-							if maxHP > 0 then
-								blocked[strid] = true
-								local hp = UnitHealth(unit) / maxHP * 100
-								SendAddonMessage("Capping", format("%s:%.1f", strid, hp), "INSTANCE_CHAT")
-							end
-						end
-					end
-				end
+				blocked = {}
+				ScanUnitTable(unitTable1, count1)
 			end
 		end
 
-		local function HealthUpdate(prefix, msg, channel)
+		local function FormatHealthBarChat(bar)
+			local label = bar:GetLabel()
+			local englishName = bar:Get("capping:englishname")
+			local pct = bar.candyBarDuration:GetText()
+			if englishName and englishName ~= label then
+				return format("%s/%s - %s", englishName, label, pct)
+			end
+			return format("%s - %s", label, pct)
+		end
+
+		local function CHAT_MSG_ADDON(prefix, msg, channel)
 			if prefix == "Capping" and channel == "INSTANCE_CHAT" then
 				local strid, strhp = strsplit(":", msg)
 				local hp = tonumber(strhp)
-				if strid and hp and collection[strid] and hp <= 100 and hp >= 0 and (hp < 0) ~= (hp >= 0) then -- Check hp is 0-100 and isn't NaN
-					if collection[strid].candyBarBar then
+				local tbl = strid and collection[strid]
+				if tbl and hp and hp <= 100 and hp >= 0 and not (hp < 0) then -- Check hp is 0-100 and isn't NaN
+					local bar = hpBars[strid]
+					if bar and activeBars[bar] then
 						if hp > 0 and hp < 100 then
 							reset[strid] = 0
 						end
-						collection[strid].candyBarBar:SetValue(hp)
-						collection[strid].candyBarDuration:SetFormattedText("%.1f%%", hp)
+						bar.candyBarBar:SetValue(hp)
+						bar.candyBarDuration:SetFormattedText("%.1f%%", hp)
 					elseif hp < 100 and hp > 0 then
-						local tbl = collection[strid]
-						local bar = curMod:StartBar(tbl[1], 100, tbl[3], tbl[4], true)
+						bar = curMod:StartBar(tbl[1], 100, tbl[3], tbl[4], true)
 						bar:Pause()
 						bar:SetTimeVisibility(true)
 						bar.candyBarBar:SetValue(hp)
 						bar.candyBarDuration:SetFormattedText("%.1f%%", hp)
-						bar:Set("capping:customchat", function(candyBar)
-							if tbl[1] ~= tbl[2] then
-								return tbl[2] .."/".. tbl[1] .." - ".. candyBar.candyBarDuration:GetText()
-							else
-								return tbl[1] .." - ".. candyBar.candyBarDuration:GetText()
-							end
-						end)
-						bar:Set("capping:hpdata", tbl)
+						bar:Set("capping:englishname", tbl[2])
+						bar:Set("capping:customchat", FormatHealthBarChat)
 						reset[strid] = 0
-						collection[strid] = bar
+						hpBars[strid] = bar
+					else
+						hpBars[strid] = nil
+						reset[strid] = nil
 					end
 				end
 			end
@@ -1208,381 +1221,1239 @@ do
 			if not started then
 				started = true
 				C_ChatInfo.RegisterAddonMessagePrefix("Capping")
-				core:RegisterEvent("CHAT_MSG_ADDON", HealthUpdate)
-				Timer(1, HealthScan)
+				core:RegisterEvent("CHAT_MSG_ADDON", CHAT_MSG_ADDON)
+				scanTimer = NewTimer(1, HealthScan)
 			end
 		end
 
 		function API:StopHealthCheck()
 			started = false
-			collection, reset, blocked = {}, {}, {}
+			curMod = nil
+			scanTimer = CancelTimer(scanTimer)
+			parse2Timer = CancelTimer(parse2Timer)
+			parse3Timer = CancelTimer(parse3Timer)
+			collection, hpBars, reset, blocked = {}, {}, {}, {}
 			core:UnregisterEvent("CHAT_MSG_ADDON")
 		end
 	end
 
 	do
-		local prevText = ""
 		local englishFinalScore = not L.finalScore:find("^Final") and "Final"
-		local prevTime, prevAScore, prevHScore, prevAIncrease, prevHIncrease = 0, 0, 0, 0, 0
-		local timeBetweenEachTick, prevTick, prevTimeToWin = 0, 0, 0
-		local maxscore, ascore, hscore, aIncrease, hIncrease = 0, 0, 0, 0, 0
-		local aRemain, hRemain, aTicksToWin, hTicksToWin = 0, 0, 0, 0
-		local prevABases, prevHBases = 0, 0
-		local aTime, hTime = 0, 0
-		local prevfinalAScore, prevfinalHScore = 0, 0
-		local curMod = nil
-
-		local function UpdatePredictor()
-			if aIncrease ~= prevAIncrease or hIncrease ~= prevHIncrease or timeBetweenEachTick ~= prevTick then
-				if aIncrease > 65 or hIncrease > 65 or aIncrease < 0 or hIncrease < 0 then -- Scores can reduce in DG
-					-- >65 increase means captured a flag/cart in EotS/DG
-					-- Darkspear Islands (WoW Forever): flag caps award +75 (1 base), +85 (2 bases), +100 (3 bases), scaling like EotS
-					curMod:StopBar(prevText)
-					prevAIncrease, prevHIncrease = -1, -1
-					return
-				end
-				prevAIncrease, prevHIncrease, prevTick = aIncrease, hIncrease, timeBetweenEachTick
-				if hTicksToWin < aTicksToWin then -- Horde is winning
-					local timeToWin = hTicksToWin * timeBetweenEachTick
-					local finalAScore = ascore + (hTicksToWin * aIncrease)
-					local txt = format(L.finalScore, finalAScore, maxscore)
-					if txt ~= prevText or timeToWin ~= prevTimeToWin then
-						prevTimeToWin = timeToWin
-						curMod:StopBar(prevText)
-						if timeToWin > 0 then
-							local bar = curMod:StartBar(txt, timeToWin-0.5, 132485, "colorHorde") -- 132485 = Interface/Icons/INV_BannerPVP_01
-							if englishFinalScore then
-								bar:Set("capping:englishname", englishFinalScore)
-							end
-						end
-						prevText = txt
-					end
-				elseif aTicksToWin < hTicksToWin then -- Alliance is winning
-					local timeToWin = aTicksToWin * timeBetweenEachTick
-					local finalHScore = hscore + (aTicksToWin * hIncrease)
-					local txt = format(L.finalScore, maxscore, finalHScore)
-					if txt ~= prevText or timeToWin ~= prevTimeToWin then
-						prevTimeToWin = timeToWin
-						curMod:StopBar(prevText)
-						if timeToWin > 0 then
-							local bar = curMod:StartBar(txt, timeToWin-0.5, 132486, "colorAlliance") -- 132486 = Interface/Icons/INV_BannerPVP_02
-							if englishFinalScore then
-								bar:Set("capping:englishname", englishFinalScore)
-							end
-						end
-						prevText = txt
-					end
-				else -- Draw or neither faction has bases
-					if aTicksToWin < 10000 then
-						local timeToWin = aTicksToWin * timeBetweenEachTick
-						local txt = format(L.finalScore, maxscore, maxscore)
-						if txt ~= prevText or timeToWin ~= prevTimeToWin then
-							prevTimeToWin = timeToWin
-							curMod:StopBar(prevText)
-							if timeToWin > 0 then
-								local bar = curMod:StartBar(txt, timeToWin-0.5, 136001, "colorOther") -- 136001 = Interface/Icons/spell_misc_hellifrepvpcombatmorale
-								if englishFinalScore then
-									bar:Set("capping:englishname", englishFinalScore)
-								end
-							end
-							prevText = txt
-						end
-					elseif prevText ~= "" then
-						prevTimeToWin = 0
-						curMod:StopBar(prevText)
-						prevText = ""
-					end
-				end
-			end
-		end
-
+		local isYouNeedBasesTranslated = L.youNeedBases ~= "You need %d |4base:bases;"
+		local isEnemyNeedsBasesTranslated = L.enemyNeedsBases ~= "Enemy needs %d |4base:bases;"
 		local GetDoubleStatusBarWidgetVisualizationInfo = C_UIWidgetManager.GetDoubleStatusBarWidgetVisualizationInfo
 		local GetDoubleStateIconRowVisualizationInfo = C_UIWidgetManager.GetDoubleStateIconRowVisualizationInfo
-		local ceil, floor = math.ceil, math.floor
-		local function ScorePredictor(widgetInfo)
-			if widgetInfo and (
-				widgetInfo.widgetID == 1671 or -- Most BGs (Arathi Basin, Eye of the Storm, Battle for Gilneas)
-				widgetInfo.widgetID == 2074 or -- Deepwind Gorge
-				widgetInfo.widgetID == 5153 or -- Deephaul Ravine
-				widgetInfo.widgetID == 1689 or -- Temple of Kotmogu
-				widgetInfo.widgetID == 7467 -- Darkspear Islands (WoW Forever)
-			) then
-				local dataTbl = GetDoubleStatusBarWidgetVisualizationInfo(widgetInfo.widgetID)
-				if not dataTbl or not dataTbl.leftBarMax then return end
-				if prevTime == 0 then
-					prevTime = GetTime()
-					maxscore = dataTbl.leftBarMax
-					prevAScore, prevHScore = dataTbl.leftBarValue, dataTbl.rightBarValue
+		local GetIconAndTextWidgetVisualizationInfo = C_UIWidgetManager.GetIconAndTextWidgetVisualizationInfo
+		local GetBattlefieldArenaFaction = GetBattlefieldArenaFaction
+		local UnitFactionGroup = UnitFactionGroup
+		local ceil, floor, max, min, abs = math.ceil, math.floor, math.max, math.min, math.abs
+		local strmatch, tonumber = string.match, tonumber
+
+		local activeMod = nil
+		local scoreWidgetID = nil
+		local scoreWidgetIDs = nil
+		local allianceWidgetID = nil
+		local hordeWidgetID = nil
+		local basesWidgetID = nil
+		local basesIconState = 2
+		local tickIntervalSeconds = nil
+		local pointsPerBasePerTick = nil
+		local pointsPerBasePerSecond = nil
+		local totalNumberOfBases = nil
+		local baseAssaultFlagCastTimeSeconds = 0
+		local hasBaseResets = false
+		local blitzBaseScoreTimeSeconds = 0
+		local baseResetNeutralDelaySeconds = 0
+		local onFlagCapture = nil
+
+		local maxScore, scoreAlliance, scoreHorde = 0, 0, 0
+		local lastTickTime = 0
+		local updateTimer = nil
+		local winTimer = nil
+		local customModuleWinState = nil
+
+		-- Legacy delta-inference fallback state for modes without basesWidgetID or pointsPerBasePerTick
+		local fallbackTickInterval = 0
+		local fallbackIncreaseAlliance, fallbackIncreaseHorde = 0, 0
+		local fallbackIdleTimer = nil
+
+		local OnAssaultTimerExpired
+
+		local function GetPlayerFaction()
+			local factionIndex = GetBattlefieldArenaFaction()
+			if factionIndex == 1 then
+				return "Alliance"
+			elseif factionIndex == 0 then
+				return "Horde"
+			end
+			local faction = UnitFactionGroup("player")
+			return faction
+		end
+		mod.GetPlayerFaction = GetPlayerFaction
+
+		local function GetFactionBarStyle(faction)
+			if faction == "Alliance" then
+				return 132486, "colorAlliance" -- Interface/Icons/INV_BannerPVP_02
+			elseif faction == "Horde" then
+				return 132485, "colorHorde" -- Interface/Icons/INV_BannerPVP_01
+			end
+			return 136001, "colorOther" -- Interface/Icons/spell_misc_hellifrepvpcombatmorale
+		end
+
+		local function FormatTooltipTime(seconds)
+			local rounded = floor(max(0, seconds) + 0.5)
+			return format("%d:%02d", floor(rounded / 60), rounded % 60)
+		end
+
+		local function StopWinConditionBar()
+			winTimer = CancelTimer(winTimer)
+			customModuleWinState = nil
+			if activeMod then
+				activeMod:StopBarByData("capping:wincondition", true)
+			end
+		end
+
+		local function StopFinalScoreBar(targetMod)
+			local modInstance = targetMod or activeMod
+			if modInstance then
+				modInstance:StopBarByData("capping:finalscore", true)
+			end
+		end
+
+		local function StartFinalScoreBar(targetMod, finalScoreText, duration, faction)
+			local modInstance = targetMod or activeMod
+			if not modInstance then return end
+			modInstance:StopBarByData("capping:finalscore", true)
+			if duration and duration <= 0 then return end
+			local icon, colorid = GetFactionBarStyle(faction)
+			local bar = modInstance:StartBar(finalScoreText, duration or 3600, icon, colorid)
+			bar:Set("capping:finalscore", true)
+			if englishFinalScore then
+				bar:Set("capping:englishname", englishFinalScore)
+			end
+			if not duration then
+				ConfigurePausedBar(bar, true)
+			end
+		end
+
+		local function UpdateFinalScoreBar(finalScoreAlliance, finalScoreHorde, duration, winningFaction, driftTolerance)
+			if not activeMod then return end
+			if duration and duration <= 0 then
+				StopFinalScoreBar()
+				return
+			end
+			local finalScoreText = format(L.finalScore, finalScoreAlliance, finalScoreHorde)
+			local _, colorid = GetFactionBarStyle(winningFaction)
+			local existingBar = activeMod:GetBarByData("capping:finalscore", true)
+			local isPaused = not duration
+			if not existingBar or (not existingBar.paused) ~= (not isPaused) or existingBar:GetLabel() ~= finalScoreText or existingBar:Get("capping:colorid") ~= colorid then
+				StartFinalScoreBar(activeMod, finalScoreText, duration, winningFaction)
+			elseif duration then
+				local remainingTime = existingBar:GetRemainingTime()
+				if abs(duration - remainingTime) > (driftTolerance or 1) then
+					-- Server score ticks can vary slightly (e.g. ~1016ms or ~2016ms),
+					-- causing long unchanged stretches to drift unless we re-sync the bar duration.
+					existingBar:SetDuration(duration)
+					frame.RearrangeBars()
+				end
+			end
+		end
+
+		local function GetTimeUntilNextTick(tickInterval)
+			local elapsedSinceTick = lastTickTime > 0 and (GetTime() - lastTickTime) or -1
+			if elapsedSinceTick >= 0 and elapsedSinceTick < tickInterval + 0.5 then
+				return max(0.05, tickInterval - elapsedSinceTick)
+			end
+			return tickInterval * 0.5
+		end
+
+		local function GetPendingBaseTimes(faction)
+			local factionColor = faction == "Alliance" and "colorAlliance" or "colorHorde"
+			local pendingBaseTimes = {}
+			for bar in next, activeBars do
+				if bar:Get("capping:poiid") and bar:Get("capping:colorid") == factionColor then
+					local remainingTime = bar:GetRemainingTime()
+					if remainingTime and remainingTime > 0 then
+						pendingBaseTimes[#pendingBaseTimes + 1] = remainingTime
+					end
+				end
+			end
+			if #pendingBaseTimes > 1 then
+				table.sort(pendingBaseTimes)
+			end
+			return pendingBaseTimes
+		end
+
+		function API:GetPendingBaseTimes(faction)
+			return GetPendingBaseTimes(faction)
+		end
+
+		local function CountMatchingIcons(icons, targetState)
+			local count = 0
+			for i = 1, #icons do
+				if icons[i].iconState == targetState then
+					count = count + 1
+				end
+			end
+			return count
+		end
+
+		local function ReadBasesWidget()
+			if not basesWidgetID then
+				return nil, nil
+			end
+			local widgetData = GetDoubleStateIconRowVisualizationInfo(basesWidgetID)
+			if not widgetData or widgetData.shownState ~= 1 or not widgetData.leftIcons or not widgetData.rightIcons then
+				return nil, nil
+			end
+			local basesAlliance = CountMatchingIcons(widgetData.leftIcons, basesIconState)
+			local basesHorde = CountMatchingIcons(widgetData.rightIcons, basesIconState)
+			return basesAlliance, basesHorde
+		end
+
+		local function ParseClassicScoreText(text)
+			local scoreStr, maxStr = strmatch(text, "%d+[^%d]+(%d+)[^%d]+(%d+)") -- e.g. "Bases: 2  Victory Points: 500/1600"
+			if not scoreStr then
+				scoreStr, maxStr = strmatch(text, "(%d+)[^%d]+(%d+)") -- e.g. "500/1600"
+			end
+			if scoreStr then
+				return tonumber(scoreStr), tonumber(maxStr)
+			end
+			return nil, nil
+		end
+
+		local function ReadScoreWidget(widgetInfo)
+			local id = widgetInfo and widgetInfo.widgetID
+			if (scoreWidgetID and (not id or id == scoreWidgetID)) or (id and scoreWidgetIDs and scoreWidgetIDs[id]) then
+				local widgetData = GetDoubleStatusBarWidgetVisualizationInfo(id or scoreWidgetID)
+				if widgetData and widgetData.leftBarMax and widgetData.leftBarMax > 0 then
+					scoreWidgetID = id or scoreWidgetID
+					return widgetData.leftBarValue, widgetData.rightBarValue, widgetData.leftBarMax
+				end
+			elseif allianceWidgetID and (id == allianceWidgetID or id == hordeWidgetID) then
+				local allianceTbl = GetIconAndTextWidgetVisualizationInfo(allianceWidgetID)
+				local hordeTbl = GetIconAndTextWidgetVisualizationInfo(hordeWidgetID)
+				if allianceTbl and allianceTbl.text and hordeTbl and hordeTbl.text then
+					local allianceScore, allianceMaxScore = ParseClassicScoreText(allianceTbl.text)
+					local hordeScore = ParseClassicScoreText(hordeTbl.text)
+					if allianceScore and hordeScore and allianceMaxScore and allianceMaxScore > 0 then
+						return allianceScore, hordeScore, allianceMaxScore
+					end
+				end
+			end
+			return nil
+		end
+
+		local function GetTimeLeftToAssaultBase(targetBaseCount, winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes)
+			local totalBases = #pointsPerBasePerSecond
+			local losingTargetRate = pointsPerBasePerSecond[targetBaseCount]
+			local winningRemainingRate = pointsPerBasePerSecond[totalBases - targetBaseCount] or 0
+			local remainingWinning, remainingLosing = winningScoreRemaining, losingScoreRemaining
+			local activeWinningBases, activeLosingBases = winningBases, losingBases
+			local winningPendingBaseIndex, losingPendingBaseIndex = 1, 1
+			local segmentStart = 0
+			local bestFinishTime = nil
+
+			while remainingWinning > 0 do
+				while winningPendingBaseTimes and winningPendingBaseTimes[winningPendingBaseIndex] and winningPendingBaseTimes[winningPendingBaseIndex] <= segmentStart do
+					activeWinningBases = activeWinningBases + 1
+					winningPendingBaseIndex = winningPendingBaseIndex + 1
+				end
+				while losingPendingBaseTimes and losingPendingBaseTimes[losingPendingBaseIndex] and losingPendingBaseTimes[losingPendingBaseIndex] <= segmentStart do
+					activeLosingBases = activeLosingBases + 1
+					losingPendingBaseIndex = losingPendingBaseIndex + 1
+				end
+
+				local nextWinningPendingBase = winningPendingBaseTimes and winningPendingBaseTimes[winningPendingBaseIndex]
+				local nextLosingPendingBase = losingPendingBaseTimes and losingPendingBaseTimes[losingPendingBaseIndex]
+				local nextBreak = nextWinningPendingBase and nextLosingPendingBase and min(nextWinningPendingBase, nextLosingPendingBase) or nextWinningPendingBase or nextLosingPendingBase
+				local segmentWinningRate = pointsPerBasePerSecond[min(totalBases, activeWinningBases)] or 0
+				local segmentLosingRate = pointsPerBasePerSecond[min(totalBases, activeLosingBases)] or 0
+				if not nextBreak and segmentWinningRate == 0 then
+					break
+				end
+
+				local reachesNextBreak = nextBreak and (segmentWinningRate == 0 or (nextBreak - segmentStart) < remainingWinning / segmentWinningRate)
+				local segmentLength = reachesNextBreak and (nextBreak - segmentStart) or (remainingWinning / segmentWinningRate)
+				local effectiveLosingRate = min(segmentLosingRate, losingTargetRate)
+				local afterCaptureMargin = (losingTargetRate * remainingWinning - winningRemainingRate * remainingLosing) - baseCaptureTimeSeconds * winningRemainingRate * (losingTargetRate - effectiveLosingRate)
+				local afterCaptureDecay = losingTargetRate * segmentWinningRate - winningRemainingRate * segmentLosingRate
+				local segmentBestOffset = nil
+
+				if afterCaptureDecay > 0 then
+					if afterCaptureMargin > 0 then
+						segmentBestOffset = min(segmentLength, afterCaptureMargin / afterCaptureDecay)
+					end
+				elseif afterCaptureMargin - afterCaptureDecay * segmentLength > 0 then
+					segmentBestOffset = segmentLength
+				end
+
+				if effectiveLosingRate > 0 then
+					local duringCaptureMargin = effectiveLosingRate * remainingWinning - winningRemainingRate * remainingLosing
+					local duringCaptureDecay = effectiveLosingRate * segmentWinningRate - winningRemainingRate * segmentLosingRate
+					local duringCaptureOffset = nil
+					if duringCaptureDecay > 0 then
+						if duringCaptureMargin > 0 then
+							duringCaptureOffset = min(segmentLength, duringCaptureMargin / duringCaptureDecay)
+						end
+					elseif duringCaptureMargin - duringCaptureDecay * segmentLength > 0 then
+						duringCaptureOffset = segmentLength
+					end
+					if duringCaptureOffset and (not segmentBestOffset or duringCaptureOffset > segmentBestOffset) then
+						segmentBestOffset = duringCaptureOffset
+					end
+				end
+
+				if segmentBestOffset then
+					bestFinishTime = segmentStart + segmentBestOffset
+				end
+
+				if not reachesNextBreak then
+					break
+				end
+
+				remainingWinning = remainingWinning - segmentWinningRate * segmentLength
+				remainingLosing = max(0, remainingLosing - segmentLosingRate * segmentLength)
+				segmentStart = nextBreak
+			end
+
+			if bestFinishTime then
+				local assaultDeadline = bestFinishTime - baseAssaultFlagCastTimeSeconds
+				if assaultDeadline > 0.05 then
+					return assaultDeadline
+				end
+			end
+			return nil
+		end
+
+		local function GetMinBasesNeededToWin(winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes)
+			local totalBases = #pointsPerBasePerSecond
+			for baseCount = 1, totalBases do
+				local assaultDeadline = GetTimeLeftToAssaultBase(baseCount, winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes)
+				if assaultDeadline then
+					return baseCount, assaultDeadline
+				end
+			end
+			return nil, nil
+		end
+
+		local function AddWinTooltipHeader(tooltipFrame, losingFaction, currentScoreAlliance, currentScoreHorde, finalScoreAlliance, finalScoreHorde, finalTime)
+			local losingName = losingFaction == "Alliance" and L.alliance or L.horde
+			local title = format(L.tooltipWinConditions, losingName)
+			if losingFaction == "Alliance" then
+				tooltipFrame:AddLine(title, 0.3, 0.65, 1)
+			else
+				tooltipFrame:AddLine(title, 1, 0.3, 0.3)
+			end
+
+			local currentText = format(L.tooltipCurrentScore, currentScoreAlliance, currentScoreHorde)
+			if finalScoreAlliance and finalScoreHorde then
+				local finalText = format(L.finalScore, finalScoreAlliance, finalScoreHorde)
+				if finalTime then
+					local finalTimeText = FormatTooltipTime(finalTime)
+					finalText = format("%s (%s)", finalText, finalTimeText)
+				end
+				tooltipFrame:AddDoubleLine(currentText, finalText, 0.8, 0.8, 0.8, 1, 1, 1)
+			else
+				tooltipFrame:AddLine(currentText, 0.8, 0.8, 0.8)
+			end
+			tooltipFrame:AddLine(" ")
+		end
+
+		local function AddWinTooltipStatus(tooltipFrame, minBasesNeeded, totalBases)
+			if not minBasesNeeded then
+				tooltipFrame:AddLine(L.tooltipNoComeback, 1, 0.4, 0.4)
+				return false
+			end
+			local majorityBases = floor(totalBases * 0.5) + 1
+			if minBasesNeeded > majorityBases then
+				local notEnoughText = format(L.tooltipBasesNotEnough, minBasesNeeded - 1)
+				tooltipFrame:AddLine(notEnoughText, 1, 0.4, 0.4)
+			end
+			return true
+		end
+
+		local function AddWinTooltipRow(tooltipFrame, baseCount, minBasesNeeded, rightText)
+			local leftText = format(L.tooltipBasesCount, baseCount)
+			if baseCount == minBasesNeeded then
+				tooltipFrame:AddDoubleLine(leftText, rightText, 1, 0.82, 0, 0.2, 1, 0.2)
+			else
+				tooltipFrame:AddDoubleLine(leftText, rightText, 1, 1, 1, 0.9, 0.9, 0.9)
+			end
+		end
+
+		local function UpdateWinConditionBar(winningFaction, losingFaction, minBasesNeeded, deadline, forceRestart, tooltipFunc)
+			local playerFaction = GetPlayerFaction()
+			local isPlayerWinning = winningFaction == playerFaction
+			local isOutcome = not minBasesNeeded
+			local isMaxBases = minBasesNeeded and totalNumberOfBases and minBasesNeeded >= totalNumberOfBases
+			local isPaused = (isOutcome or not deadline or isMaxBases) and true or false
+
+			local mode, barFaction, label, englishLabel
+			if isOutcome then
+				mode = isPlayerWinning and "won" or "lost"
+				barFaction = playerFaction
+				label = isPlayerWinning and L.youveWon or L.youveLost
+			else
+				mode = isPlayerWinning and "enemy" or "you"
+				barFaction = losingFaction
+				label = format(isPlayerWinning and L.enemyNeedsBases or L.youNeedBases, minBasesNeeded)
+				if isPlayerWinning and isEnemyNeedsBasesTranslated then
+					englishLabel = minBasesNeeded == 1 and "Enemy needs 1 base" or format("Enemy needs %d bases", minBasesNeeded)
+				elseif not isPlayerWinning and isYouNeedBasesTranslated then
+					englishLabel = minBasesNeeded == 1 and "You need 1 base" or format("You need %d bases", minBasesNeeded)
+				end
+			end
+
+			local icon, colorid = GetFactionBarStyle(barFaction)
+			local bar = activeMod:GetBarByData("capping:wincondition", true)
+			if bar and not bar.paused == not isPaused and bar:Get("capping:winmode") == mode and bar:Get("capping:winbases") == minBasesNeeded and bar:Get("capping:colorid") == colorid then
+				if isPaused then
+					if deadline then
+						CancelTimer(winTimer)
+						winTimer = NewTimer(deadline + 0.05, OnAssaultTimerExpired)
+					end
+					return
+				elseif not forceRestart then
+					local remainingTime = bar:GetRemainingTime()
+					-- Should prevent another < 2s win condition bar appearing when the bar needs to change from e.g. 3 to 4 bases needed.
+					if abs(deadline - remainingTime) > (remainingTime < 5 and 0.1 or 1) then
+						bar:SetDuration(deadline)
+						frame.RearrangeBars()
+						CancelTimer(winTimer)
+						winTimer = NewTimer(deadline + 0.05, OnAssaultTimerExpired)
+					end
 					return
 				end
+			end
 
-				local t = GetTime()
-				local elapsed = t - prevTime
-				prevTime = t
-				if elapsed > 0.5 then
-					-- If there's only 1 update, it could be either alliance or horde, so we update both stats in this one
-					maxscore = dataTbl.leftBarMax -- Total
-					ascore = dataTbl.leftBarValue -- Alliance Bar
-					hscore = dataTbl.rightBarValue -- Horde Bar
-					aIncrease = ascore - prevAScore
-					hIncrease = hscore - prevHScore
-					aRemain = maxscore - ascore
-					hRemain = maxscore - hscore
-					-- Always round ticks upwards. 1.2 ticks will always be 2 ticks to end.
-					-- If ticks are 0 (no bases) then set to a random huge number (10,000)
-					aTicksToWin = ceil(aIncrease == 0 and 10000 or aRemain / aIncrease)
-					hTicksToWin = ceil(hIncrease == 0 and 10000 or hRemain / hIncrease)
-					-- Round to the closest time
-					timeBetweenEachTick = elapsed % 1 >= 0.5 and ceil(elapsed) or floor(elapsed)
-					prevAScore, prevHScore = ascore, hscore
-					Timer(0.5, UpdatePredictor)
+			winTimer = CancelTimer(winTimer)
+			activeMod:StopBarByData("capping:wincondition", true)
+			local newBar = activeMod:StartBar(label, isPaused and 3600 or deadline, icon, colorid)
+			if englishLabel then
+				newBar:Set("capping:englishname", englishLabel)
+			end
+			if isPaused then
+				ConfigurePausedBar(newBar, not isOutcome)
+			end
+			newBar:Set("capping:wincondition", true)
+			newBar:Set("capping:winmode", mode)
+			if minBasesNeeded then
+				newBar:Set("capping:winbases", minBasesNeeded)
+			end
+			activeMod:SetBarTooltip(newBar, tooltipFunc)
+
+			if deadline then
+				winTimer = NewTimer(deadline + 0.05, OnAssaultTimerExpired)
+			end
+		end
+
+		local function AddWinTooltipLines(tooltipFrame, losingFaction, currentScoreAlliance, currentScoreHorde, finalScoreAlliance, finalScoreHorde, finalDuration, winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes, minBasesNeeded, minDeadline)
+			local rates = pointsPerBasePerSecond
+			AddWinTooltipHeader(tooltipFrame, losingFaction, currentScoreAlliance, currentScoreHorde, finalScoreAlliance, finalScoreHorde, finalDuration)
+			if not AddWinTooltipStatus(tooltipFrame, minBasesNeeded, #rates) then
+				return
+			end
+			for baseCount = minBasesNeeded, #rates do
+				local assaultDeadline = baseCount == minBasesNeeded and minDeadline or GetTimeLeftToAssaultBase(baseCount, winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes)
+				if assaultDeadline then
+					local losingTargetRate = rates[baseCount]
+					local winDuration = losingTargetRate > 0 and (losingScoreRemaining / losingTargetRate) or 0
+					local assaultDeadlineText = FormatTooltipTime(assaultDeadline)
+					local winDurationText = FormatTooltipTime(winDuration)
+					local rightText = format(L.tooltipWinConditionRow, assaultDeadlineText, winDurationText)
+					AddWinTooltipRow(tooltipFrame, baseCount, minBasesNeeded, rightText)
+				end
+			end
+		end
+
+		local function EstimateRemainingScoresAndTime()
+			local elapsed = max(0, GetTime() - customModuleWinState.timestamp)
+			local rateAlliance = pointsPerBasePerSecond[customModuleWinState.basesAlliance] or 0
+			local rateHorde = pointsPerBasePerSecond[customModuleWinState.basesHorde] or 0
+			-- Keep remaining > 0 until real score updates confirm maxScore, so the bar doesn't vanish early (e.g. 1990/2000)
+			return max(0.01, customModuleWinState.scoreRemainingAlliance - rateAlliance * elapsed),
+				max(0.01, customModuleWinState.scoreRemainingHorde - rateHorde * elapsed),
+				max(0, customModuleWinState.finalDuration - elapsed)
+		end
+
+		local function OrderByWinningFaction(winningFaction, remainingAlliance, remainingHorde, basesAlliance, basesHorde, pendingAlliance, pendingHorde)
+			if winningFaction == "Alliance" then
+				return "Horde", remainingAlliance, remainingHorde, basesAlliance, basesHorde, pendingAlliance, pendingHorde
+			end
+			return "Alliance", remainingHorde, remainingAlliance, basesHorde, basesAlliance, pendingHorde, pendingAlliance
+		end
+
+		local function PredictFinalScore(currentScoreAlliance, currentScoreHorde, targetScore, increaseAlliance, increaseHorde, firstTickDelay, tickInterval)
+			local ticksToWinAlliance = increaseAlliance > 0 and ceil((targetScore - currentScoreAlliance) / increaseAlliance) or 10000
+			local ticksToWinHorde = increaseHorde > 0 and ceil((targetScore - currentScoreHorde) / increaseHorde) or 10000
+			if ticksToWinAlliance >= 10000 and ticksToWinHorde >= 10000 then
+				return nil
+			end
+			local finalScoreAlliance, finalScoreHorde = targetScore, targetScore
+			local winningTicks, winningFaction
+			if ticksToWinHorde < ticksToWinAlliance then
+				finalScoreAlliance = currentScoreAlliance + (ticksToWinHorde * increaseAlliance)
+				winningTicks, winningFaction = ticksToWinHorde, "Horde"
+			elseif ticksToWinAlliance < ticksToWinHorde then
+				finalScoreHorde = currentScoreHorde + (ticksToWinAlliance * increaseHorde)
+				winningTicks, winningFaction = ticksToWinAlliance, "Alliance"
+			else
+				winningTicks = ticksToWinAlliance
+			end
+			local finalDuration = firstTickDelay + (winningTicks - 1) * tickInterval
+			return finalScoreAlliance, finalScoreHorde, finalDuration, winningFaction
+		end
+
+		local function BuildCustomModuleWinTooltip(tooltipFrame)
+			if not customModuleWinState or not pointsPerBasePerSecond then return end
+			local scoreRemainingAlliance, scoreRemainingHorde, remainingFinalDuration = EstimateRemainingScoresAndTime()
+			local targetScore = customModuleWinState.maxScore
+			local currentScoreAlliance = max(0, min(targetScore, floor(targetScore - scoreRemainingAlliance + 0.5)))
+			local currentScoreHorde = max(0, min(targetScore, floor(targetScore - scoreRemainingHorde + 0.5)))
+			local alliancePendingBaseTimes = GetPendingBaseTimes("Alliance")
+			local hordePendingBaseTimes = GetPendingBaseTimes("Horde")
+
+			local losingFaction, winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes = OrderByWinningFaction(customModuleWinState.winningFaction, scoreRemainingAlliance, scoreRemainingHorde, customModuleWinState.basesAlliance, customModuleWinState.basesHorde, alliancePendingBaseTimes, hordePendingBaseTimes)
+			local minBasesNeeded, minDeadline = GetMinBasesNeededToWin(winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes)
+			AddWinTooltipLines(tooltipFrame, losingFaction, currentScoreAlliance, currentScoreHorde, customModuleWinState.finalScoreAlliance, customModuleWinState.finalScoreHorde, remainingFinalDuration, winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes, minBasesNeeded, minDeadline)
+		end
+
+		local function UpdateCustomModuleWinCondition(state)
+			local rates = pointsPerBasePerSecond
+			if not state or not rates or not activeMod or not state.winningFaction or state.maxScore <= 0 or state.scoreRemainingAlliance <= 0 or state.scoreRemainingHorde <= 0 then
+				StopWinConditionBar()
+				return
+			end
+
+			local alliancePendingBaseTimes = GetPendingBaseTimes("Alliance")
+			local hordePendingBaseTimes = GetPendingBaseTimes("Horde")
+			local winningFaction = state.winningFaction
+			local losingFaction, winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes = OrderByWinningFaction(winningFaction, state.scoreRemainingAlliance, state.scoreRemainingHorde, state.basesAlliance, state.basesHorde, alliancePendingBaseTimes, hordePendingBaseTimes)
+
+			local minBasesNeeded, deadline = GetMinBasesNeededToWin(winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes)
+			local currentTime = GetTime()
+
+			customModuleWinState = {
+				timestamp = currentTime,
+				maxScore = state.maxScore,
+				scoreRemainingAlliance = state.scoreRemainingAlliance,
+				scoreRemainingHorde = state.scoreRemainingHorde,
+				basesAlliance = state.basesAlliance,
+				basesHorde = state.basesHorde,
+				winningFaction = winningFaction,
+				finalScoreAlliance = state.finalScoreAlliance,
+				finalScoreHorde = state.finalScoreHorde,
+				finalDuration = state.finalDuration,
+			}
+
+			UpdateWinConditionBar(winningFaction, losingFaction, minBasesNeeded, deadline, state.forceRestart, BuildCustomModuleWinTooltip)
+		end
+
+		local function ReevaluateCustomModuleWinState(forceRestart)
+			if not customModuleWinState or not pointsPerBasePerSecond then return end
+			local scoreRemainingAlliance, scoreRemainingHorde, remainingFinalDuration = EstimateRemainingScoresAndTime()
+			UpdateCustomModuleWinCondition({
+				maxScore = customModuleWinState.maxScore,
+				winningFaction = customModuleWinState.winningFaction,
+				scoreRemainingAlliance = scoreRemainingAlliance,
+				scoreRemainingHorde = scoreRemainingHorde,
+				basesAlliance = customModuleWinState.basesAlliance,
+				basesHorde = customModuleWinState.basesHorde,
+				finalScoreAlliance = customModuleWinState.finalScoreAlliance,
+				finalScoreHorde = customModuleWinState.finalScoreHorde,
+				finalDuration = remainingFinalDuration,
+				forceRestart = forceRestart,
+			})
+		end
+
+		local function CountPendingBasesFinishedBy(pendingBaseTimes, tickTime)
+			local count = 0
+			for i = 1, #pendingBaseTimes do
+				if pendingBaseTimes[i] + 0.1 <= tickTime then
+					count = count + 1
+				end
+			end
+			return count
+		end
+
+		local function PredictNormalScore()
+			local currentScoreAlliance, currentScoreHorde, targetScore = ReadScoreWidget()
+			if not currentScoreAlliance or currentScoreAlliance >= targetScore or currentScoreHorde >= targetScore then
+				return nil
+			end
+			local currentBasesAlliance, currentBasesHorde = ReadBasesWidget()
+			if not currentBasesAlliance then
+				return nil
+			end
+			local alliancePendingBaseTimes = GetPendingBaseTimes("Alliance")
+			local hordePendingBaseTimes = GetPendingBaseTimes("Horde")
+			if currentBasesAlliance == 0 and currentBasesHorde == 0 and #alliancePendingBaseTimes == 0 and #hordePendingBaseTimes == 0 then
+				return nil
+			end
+
+			local tickInterval = tickIntervalSeconds or 2
+			local maxKnownBases = #pointsPerBasePerTick
+			local nextTick = GetTimeUntilNextTick(tickInterval)
+			local lastPendingBaseTime = max(alliancePendingBaseTimes[#alliancePendingBaseTimes] or 0, hordePendingBaseTimes[#hordePendingBaseTimes] or 0)
+
+			local simulatedScoreAlliance, simulatedScoreHorde = currentScoreAlliance, currentScoreHorde
+			local tickTime = nextTick
+			local finalScoreAlliance, finalScoreHorde, finalDuration, winningFaction
+
+			if lastPendingBaseTime > 0 then
+				while tickTime <= lastPendingBaseTime + 0.1 do
+					local landedAlliance = CountPendingBasesFinishedBy(alliancePendingBaseTimes, tickTime)
+					local landedHorde = CountPendingBasesFinishedBy(hordePendingBaseTimes, tickTime)
+					local basesAlliance = min(maxKnownBases, currentBasesAlliance + landedAlliance)
+					local basesHorde = min(maxKnownBases, currentBasesHorde + landedHorde)
+					if basesAlliance > 0 then
+						simulatedScoreAlliance = simulatedScoreAlliance + pointsPerBasePerTick[basesAlliance]
+					end
+					if basesHorde > 0 then
+						simulatedScoreHorde = simulatedScoreHorde + pointsPerBasePerTick[basesHorde]
+					end
+					if simulatedScoreAlliance >= targetScore or simulatedScoreHorde >= targetScore then
+						finalDuration = tickTime
+						if simulatedScoreAlliance >= targetScore and simulatedScoreHorde >= targetScore then
+							finalScoreAlliance, finalScoreHorde = targetScore, targetScore
+						elseif simulatedScoreHorde >= targetScore then
+							finalScoreAlliance, finalScoreHorde, winningFaction = simulatedScoreAlliance, targetScore, "Horde"
+						else
+							finalScoreAlliance, finalScoreHorde, winningFaction = targetScore, simulatedScoreHorde, "Alliance"
+						end
+						break
+					end
+					tickTime = tickTime + tickInterval
+				end
+			end
+
+			if not finalDuration then
+				local postBasesAlliance = min(maxKnownBases, currentBasesAlliance + #alliancePendingBaseTimes)
+				local postBasesHorde = min(maxKnownBases, currentBasesHorde + #hordePendingBaseTimes)
+				local postIncreaseAlliance = postBasesAlliance > 0 and pointsPerBasePerTick[postBasesAlliance] or 0
+				local postIncreaseHorde = postBasesHorde > 0 and pointsPerBasePerTick[postBasesHorde] or 0
+				finalScoreAlliance, finalScoreHorde, finalDuration, winningFaction = PredictFinalScore(simulatedScoreAlliance, simulatedScoreHorde, targetScore, postIncreaseAlliance, postIncreaseHorde, tickTime, tickInterval)
+				if not finalDuration then
+					return nil
+				end
+			end
+
+			local losingFaction, winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes
+			local minBasesNeeded, deadline
+			if pointsPerBasePerSecond and winningFaction then
+				local elapsedIntoTick = tickInterval - nextTick
+				local currentRateAlliance = pointsPerBasePerSecond[min(#pointsPerBasePerSecond, currentBasesAlliance)] or 0
+				local currentRateHorde = pointsPerBasePerSecond[min(#pointsPerBasePerSecond, currentBasesHorde)] or 0
+				local actualRemainingAlliance = max(0.01, (targetScore - currentScoreAlliance) - currentRateAlliance * elapsedIntoTick)
+				local actualRemainingHorde = max(0.01, (targetScore - currentScoreHorde) - currentRateHorde * elapsedIntoTick)
+				losingFaction, winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes = OrderByWinningFaction(winningFaction, actualRemainingAlliance, actualRemainingHorde, currentBasesAlliance, currentBasesHorde, alliancePendingBaseTimes, hordePendingBaseTimes)
+				minBasesNeeded, deadline = GetMinBasesNeededToWin(winningScoreRemaining, losingScoreRemaining, winningBases, losingBases, winningPendingBaseTimes, losingPendingBaseTimes)
+			end
+
+			return {
+				currentScoreAlliance = currentScoreAlliance,
+				currentScoreHorde = currentScoreHorde,
+				finalScoreAlliance = finalScoreAlliance,
+				finalScoreHorde = finalScoreHorde,
+				finalDuration = finalDuration,
+				winningFaction = winningFaction,
+				losingFaction = losingFaction,
+				winningScoreRemaining = winningScoreRemaining,
+				losingScoreRemaining = losingScoreRemaining,
+				winningBases = winningBases,
+				losingBases = losingBases,
+				winningPendingBaseTimes = winningPendingBaseTimes,
+				losingPendingBaseTimes = losingPendingBaseTimes,
+				minBasesNeeded = minBasesNeeded,
+				deadline = deadline,
+			}
+		end
+
+		local function BuildNormalWinTooltip(tooltipFrame)
+			if not pointsPerBasePerSecond then return end
+			local state = PredictNormalScore()
+			if not state or not state.winningFaction then return end
+			AddWinTooltipLines(tooltipFrame, state.losingFaction, state.currentScoreAlliance, state.currentScoreHorde, state.finalScoreAlliance, state.finalScoreHorde, state.finalDuration, state.winningScoreRemaining, state.losingScoreRemaining, state.winningBases, state.losingBases, state.winningPendingBaseTimes, state.losingPendingBaseTimes, state.minBasesNeeded, state.deadline)
+		end
+
+		local function UpdateNormalScoreBars(forceWinRestart)
+			local state = PredictNormalScore()
+			if not state then
+				StopFinalScoreBar()
+				StopWinConditionBar()
+				return
+			end
+
+			UpdateFinalScoreBar(state.finalScoreAlliance, state.finalScoreHorde, state.finalDuration, state.winningFaction, 1)
+
+			if pointsPerBasePerSecond then
+				if not state.winningFaction then
+					StopWinConditionBar()
 				else
-					-- If elapsed < 0.5 then the event fired twice because both alliance and horde have bases.
-					-- 1st update = alliance, 2nd update = horde
-					-- If only one faction has bases, the event only fires once.
-					-- Unfortunately we need to wait for the 2nd event to fire (the horde update) to know the true horde stats.
-					-- In this one where we have 2 updates, we overwrite the horde stats from the 1st update.
-					if dataTbl.leftBarValue ~= prevAScore then
-						ascore = dataTbl.leftBarValue -- Alliance Bar
-						aIncrease = ascore - prevAScore
-						aRemain = maxscore - ascore
-						aTicksToWin = ceil(aIncrease == 0 and 10000 or aRemain / aIncrease)
-						prevAScore = ascore
-					end
-					if dataTbl.rightBarValue ~= prevHScore then
-						hscore = dataTbl.rightBarValue -- Horde Bar
-						hIncrease = hscore - prevHScore
-						hRemain = maxscore - hscore
-						-- Always round ticks upwards. 1.2 ticks will always be 2 ticks to end.
-						-- If ticks are 0 (no bases) then set to a random huge number (10,000)
-						hTicksToWin = ceil(hIncrease == 0 and 10000 or hRemain / hIncrease)
-						prevHScore = hscore
-					end
+					UpdateWinConditionBar(state.winningFaction, state.losingFaction, state.minBasesNeeded, state.deadline, forceWinRestart, BuildNormalWinTooltip)
 				end
 			end
 		end
-		function API:StartScoreEstimator()
-			prevText = ""
-			curMod = self
-			prevTime, prevAScore, prevHScore, prevAIncrease, prevHIncrease = 0, 0, 0, 0, 0
-			timeBetweenEachTick, prevTick, prevTimeToWin = 0, 0, 0
-			maxscore, ascore, hscore, aIncrease, hIncrease = 0, 0, 0, 0, 0
-			aRemain, hRemain, aTicksToWin, hTicksToWin = 0, 0, 0, 0
 
-			self:RegisterEvent("UPDATE_UI_WIDGET", ScorePredictor)
+		local function CountActiveBlitzScoreTimers(timers, tickTime)
+			local count = 0
+			for i = 1, #timers do
+				if timers[i] > tickTime + 0.1 then
+					count = count + 1
+				end
+			end
+			return count
 		end
-		-- WoW Forever Arathi Basin (independent per-team ticks: +10 every 12s/9s/6s/3s for 1-4 bases, +30 every 1s for 5 bases)
-		local abTable = {0.8333, 1.1111, 1.6667, 3.3333, 30}
-		local function ScorePredictorWoWForeverArathiBasin(widgetInfo)
-			-- 7467: DoubleStatusBar (Alliance/Horde scores), 1645: DoubleStateIconRow (base counter)
-			if widgetInfo and (widgetInfo.widgetID == 7467 or widgetInfo.widgetID == 1645) then
-				local scoreTbl = GetDoubleStatusBarWidgetVisualizationInfo(7467)
-				local basesTbl = GetDoubleStateIconRowVisualizationInfo(1645)
-				if not scoreTbl or not scoreTbl.leftBarMax or scoreTbl.leftBarMax == 0 or not basesTbl or not basesTbl.leftIcons or not basesTbl.rightIcons then return end
 
-				local curTime = GetTime()
-				maxscore = scoreTbl.leftBarMax
-				ascore, hscore = scoreTbl.leftBarValue, scoreTbl.rightBarValue
+		local function CountActiveBlitzPendingBases(pendingBaseTimes, tickTime)
+			local count = 0
+			for i = 1, #pendingBaseTimes do
+				local captureTime = pendingBaseTimes[i]
+				if tickTime >= captureTime + 0.1 and captureTime + blitzBaseScoreTimeSeconds > tickTime + 0.1 then
+					count = count + 1
+				end
+			end
+			return count
+		end
 
-				-- iconState: 0 = hidden, 1 = contested, 2 = captured
-				local aBases, hBases = 0, 0
-				for i = 1, #basesTbl.leftIcons do
-					if basesTbl.leftIcons[i].iconState == 2 then
-						aBases = aBases + 1
+		local function GetBlitzComebackTime(losingScore, targetScore, endDuration, nextTick, tickInterval, losingScoreTimers, losingPendingBaseTimes, availableTimes, maxSimultaneousBases)
+			local simulatedScore = losingScore
+			local tickTime = nextTick
+			local peakActiveBases = 0
+			while tickTime < endDuration - 0.1 do
+				local activeBases = CountActiveBlitzScoreTimers(losingScoreTimers, tickTime) + CountActiveBlitzPendingBases(losingPendingBaseTimes, tickTime) + CountPendingBasesFinishedBy(availableTimes, tickTime)
+				if activeBases > maxSimultaneousBases then
+					activeBases = maxSimultaneousBases
+				end
+				if activeBases > peakActiveBases then
+					peakActiveBases = activeBases
+				end
+				if activeBases > 0 then
+					simulatedScore = simulatedScore + pointsPerBasePerTick[activeBases]
+					if simulatedScore >= targetScore then
+						return tickTime, peakActiveBases
 					end
 				end
-				for i = 1, #basesTbl.rightIcons do
-					if basesTbl.rightIcons[i].iconState == 2 then
-						hBases = hBases + 1
-					end
+				tickTime = tickTime + tickInterval
+			end
+			return nil, peakActiveBases
+		end
+
+		local function GetBlitzWinBaseCount(winningScoreRemaining, losingScoreRemaining)
+			local totalBases = #pointsPerBasePerTick
+			for baseCount = 1, totalBases - 1 do
+				local losingTickPoints = pointsPerBasePerTick[baseCount]
+				local winningRemainingTickPoints = pointsPerBasePerTick[totalBases - baseCount]
+				if losingTickPoints * winningScoreRemaining > winningRemainingTickPoints * losingScoreRemaining then
+					return baseCount
 				end
+			end
+			return totalBases
+		end
 
-				local aBasesChanged = aBases ~= prevABases
-				local hBasesChanged = hBases ~= prevHBases
-				local basesChanged = aBasesChanged or hBasesChanged
+		local function PredictBlitzScore()
+			local currentScoreAlliance, currentScoreHorde, targetScore = ReadScoreWidget()
+			if not currentScoreAlliance or currentScoreAlliance >= targetScore or currentScoreHorde >= targetScore then
+				return nil
+			end
+			local totalBases = #pointsPerBasePerTick
 
-				local aTicked, hTicked = false, false
-				if aBases == 0 then
-					prevAScore, aTime = ascore, 0
-				elseif ascore ~= prevAScore then
-					prevAScore, aTime, aTicked = ascore, curTime, true
-				elseif aBasesChanged then
-					aTime = curTime
-				end
-				if hBases == 0 then
-					prevHScore, hTime = hscore, 0
-				elseif hscore ~= prevHScore then
-					prevHScore, hTime, hTicked = hscore, curTime, true
-				elseif hBasesChanged then
-					hTime = curTime
-				end
-				if not aTicked and not hTicked and not basesChanged then return end
-
-				prevABases, prevHBases = aBases, hBases
-
-				local apps, hpps = abTable[aBases] or 0, abTable[hBases] or 0
-				local ATimeRemain = apps > 0 and (((maxscore - ascore) / apps) - (aTime > 0 and (curTime - aTime) or 0)) or 10000
-				if ATimeRemain < 0 then ATimeRemain = 0 elseif ATimeRemain > 10000 then ATimeRemain = 10000 end
-				local HTimeRemain = hpps > 0 and (((maxscore - hscore) / hpps) - (hTime > 0 and (curTime - hTime) or 0)) or 10000
-				if HTimeRemain < 0 then HTimeRemain = 0 elseif HTimeRemain > 10000 then HTimeRemain = 10000 end
-
-				if HTimeRemain < ATimeRemain then -- Horde is winning
-					local finalAScore = 10 * floor((HTimeRemain * apps + ascore + 5) * 0.1)
-					finalAScore = (finalAScore < 0 and 0) or (finalAScore < maxscore and finalAScore) or (maxscore - 10)
-					local txt = format(L.finalScore, finalAScore, maxscore)
-					if basesChanged or (txt ~= prevText and finalAScore ~= (prevfinalAScore+10)) then
-						curMod:StopBar(prevText)
-						if HTimeRemain > 0 then
-							local bar = curMod:StartBar(txt, HTimeRemain, 132485, "colorHorde") -- 132485 = Interface/Icons/INV_BannerPVP_01
-							if englishFinalScore then
-								bar:Set("capping:englishname", englishFinalScore)
+			local resetTimers = {}
+			local allianceScoreTimers, hordeScoreTimers = {}, {}
+			local alliancePendingBaseTimes, hordePendingBaseTimes = {}, {}
+			local maxDuration = 0
+			for bar in next, activeBars do
+				if bar:Get("capping:poireset") then
+					local remainingTime = bar:GetRemainingTime()
+					if remainingTime and remainingTime > 0.1 then
+						local colorid = bar:Get("capping:colorid")
+						local scoringRemaining = remainingTime - baseResetNeutralDelaySeconds
+						resetTimers[#resetTimers + 1] = remainingTime
+						if scoringRemaining > 0.1 then
+							if colorid == "colorAlliance" then
+								allianceScoreTimers[#allianceScoreTimers + 1] = scoringRemaining
+							elseif colorid == "colorHorde" then
+								hordeScoreTimers[#hordeScoreTimers + 1] = scoringRemaining
+							end
+							if scoringRemaining > maxDuration then
+								maxDuration = scoringRemaining
 							end
 						end
-						prevText = txt
-						prevfinalAScore, prevfinalHScore = finalAScore, maxscore
 					end
-				elseif ATimeRemain < HTimeRemain then -- Alliance is winning
-					local finalHScore = 10 * floor((ATimeRemain * hpps + hscore + 5) * 0.1)
-					finalHScore = (finalHScore < 0 and 0) or (finalHScore < maxscore and finalHScore) or (maxscore - 10)
-					local txt = format(L.finalScore, maxscore, finalHScore)
-					if basesChanged or (txt ~= prevText and finalHScore ~= (prevfinalHScore+10)) then
-						curMod:StopBar(prevText)
-						if ATimeRemain > 0 then
-							local bar = curMod:StartBar(txt, ATimeRemain, 132486, "colorAlliance") -- 132486 = Interface/Icons/INV_BannerPVP_02
-							if englishFinalScore then
-								bar:Set("capping:englishname", englishFinalScore)
-							end
+				elseif bar:Get("capping:poiid") then
+					local remainingTime = bar:GetRemainingTime()
+					if remainingTime and remainingTime > 0.1 then
+						local colorid = bar:Get("capping:colorid")
+						if colorid == "colorAlliance" then
+							alliancePendingBaseTimes[#alliancePendingBaseTimes + 1] = remainingTime
+						elseif colorid == "colorHorde" then
+							hordePendingBaseTimes[#hordePendingBaseTimes + 1] = remainingTime
 						end
-						prevText = txt
-						prevfinalAScore, prevfinalHScore = maxscore, finalHScore
+						local pendingBaseScoreEnd = remainingTime + blitzBaseScoreTimeSeconds
+						if pendingBaseScoreEnd > maxDuration then
+							maxDuration = pendingBaseScoreEnd
+						end
 					end
-				else -- Draw or neither faction has bases
-					if ATimeRemain < 10000 then
-						local txt = format(L.finalScore, maxscore, maxscore)
-						if basesChanged or txt ~= prevText then
-							curMod:StopBar(prevText)
-							if ATimeRemain > 0 then
-								local bar = curMod:StartBar(txt, ATimeRemain, 136001, "colorOther") -- 136001 = Interface/Icons/spell_misc_hellifrepvpcombatmorale
-								if englishFinalScore then
-									bar:Set("capping:englishname", englishFinalScore)
+				end
+			end
+
+			local tickInterval = tickIntervalSeconds or 2
+			local nextTick = GetTimeUntilNextTick(tickInterval)
+
+			local projectedScoreAlliance, projectedScoreHorde = currentScoreAlliance, currentScoreHorde
+			local endDuration = maxDuration
+			local reachedMax = false
+			if maxDuration > 0 then
+				local tickTime = nextTick
+				while tickTime < maxDuration - 0.1 do
+					local basesAlliance = CountActiveBlitzScoreTimers(allianceScoreTimers, tickTime) + CountActiveBlitzPendingBases(alliancePendingBaseTimes, tickTime)
+					local basesHorde = CountActiveBlitzScoreTimers(hordeScoreTimers, tickTime) + CountActiveBlitzPendingBases(hordePendingBaseTimes, tickTime)
+					if basesAlliance > 0 then
+						projectedScoreAlliance = min(targetScore, projectedScoreAlliance + pointsPerBasePerTick[min(basesAlliance, totalBases)])
+					end
+					if basesHorde > 0 then
+						projectedScoreHorde = min(targetScore, projectedScoreHorde + pointsPerBasePerTick[min(basesHorde, totalBases)])
+					end
+					if projectedScoreAlliance >= targetScore or projectedScoreHorde >= targetScore then
+						endDuration = tickTime
+						reachedMax = true
+						break
+					end
+					tickTime = tickTime + tickInterval
+				end
+			end
+
+			local winningFaction, losingFaction, losingScoreRemaining, minBasesNeeded, winTimes
+			local maxBases = totalBases
+			if reachedMax then
+				if not (projectedScoreAlliance >= targetScore and projectedScoreHorde >= targetScore) then
+					local losingScore, losingPendingBaseTimes, winningPendingBaseTimes
+					local losingScoreTimers, winningScoreTimers, lockedWinningScore, projectedLosingScore
+					if projectedScoreHorde >= targetScore then
+						winningFaction, losingFaction = "Horde", "Alliance"
+						losingScore = currentScoreAlliance
+						projectedLosingScore, lockedWinningScore = projectedScoreAlliance, currentScoreHorde
+						winningPendingBaseTimes, losingPendingBaseTimes = hordePendingBaseTimes, alliancePendingBaseTimes
+						winningScoreTimers, losingScoreTimers = hordeScoreTimers, allianceScoreTimers
+					else
+						winningFaction, losingFaction = "Alliance", "Horde"
+						losingScore = currentScoreHorde
+						projectedLosingScore, lockedWinningScore = projectedScoreHorde, currentScoreAlliance
+						winningPendingBaseTimes, losingPendingBaseTimes = alliancePendingBaseTimes, hordePendingBaseTimes
+						winningScoreTimers, losingScoreTimers = allianceScoreTimers, hordeScoreTimers
+					end
+					local lockedPendingBaseTimes = {}
+					for i = 1, #winningPendingBaseTimes do
+						if winningPendingBaseTimes[i] <= baseAssaultFlagCastTimeSeconds + 0.1 then
+							lockedPendingBaseTimes[#lockedPendingBaseTimes + 1] = winningPendingBaseTimes[i]
+						end
+					end
+					local freeBaseCount = max(0, totalBases - #resetTimers - #losingPendingBaseTimes - #lockedPendingBaseTimes)
+					local captureDelaySeconds = baseAssaultFlagCastTimeSeconds + baseCaptureTimeSeconds
+					local availableTimes = {}
+					if captureDelaySeconds < endDuration - 0.1 then
+						for _ = 1, freeBaseCount do
+							availableTimes[#availableTimes + 1] = captureDelaySeconds
+						end
+					end
+					for i = 1, #resetTimers do
+						local readyTime = resetTimers[i] + captureDelaySeconds
+						if readyTime < endDuration - 0.1 then
+							availableTimes[#availableTimes + 1] = readyTime
+						end
+					end
+					if #availableTimes > 0 then
+						for baseCount = 1, totalBases do
+							local winTime, peakActiveBases = GetBlitzComebackTime(losingScore, targetScore, endDuration, nextTick, tickInterval, losingScoreTimers, losingPendingBaseTimes, availableTimes, baseCount)
+							if peakActiveBases < baseCount then
+								maxBases = baseCount - 1
+								break
+							end
+							if winTime then
+								if not minBasesNeeded then
+									minBasesNeeded = baseCount
+									winTimes = {}
 								end
+								winTimes[baseCount] = winTime
 							end
-							prevText = txt
-							prevfinalAScore, prevfinalHScore = maxscore, maxscore
 						end
-					elseif prevText ~= "" then
-						curMod:StopBar(prevText)
-						prevText = ""
-						prevfinalAScore, prevfinalHScore = 0, 0
 					end
+					-- Avoid showing "You've lost" if the winning team only reaches maxScore via an interruptible pending base
+					if not minBasesNeeded and #lockedPendingBaseTimes < #winningPendingBaseTimes then
+						local tickTime = nextTick
+						while tickTime < maxDuration - 0.1 do
+							local lockedBases = CountActiveBlitzScoreTimers(winningScoreTimers, tickTime) + CountActiveBlitzPendingBases(lockedPendingBaseTimes, tickTime)
+							if lockedBases > 0 then
+								lockedWinningScore = min(targetScore, lockedWinningScore + pointsPerBasePerTick[min(lockedBases, totalBases)])
+							end
+							if lockedWinningScore >= targetScore then
+								break
+							end
+							tickTime = tickTime + tickInterval
+						end
+						if lockedWinningScore < targetScore then
+							losingScoreRemaining = max(1, targetScore - projectedLosingScore)
+							minBasesNeeded = GetBlitzWinBaseCount(targetScore - lockedWinningScore, losingScoreRemaining)
+							maxBases = totalBases
+						end
+					end
+				end
+			elseif projectedScoreAlliance ~= projectedScoreHorde then
+				local winningProjectedScore, losingProjectedScore
+				if projectedScoreHorde > projectedScoreAlliance then
+					winningFaction, losingFaction = "Horde", "Alliance"
+					winningProjectedScore, losingProjectedScore = projectedScoreHorde, projectedScoreAlliance
+				else
+					winningFaction, losingFaction = "Alliance", "Horde"
+					winningProjectedScore, losingProjectedScore = projectedScoreAlliance, projectedScoreHorde
+				end
+				losingScoreRemaining = targetScore - losingProjectedScore
+				minBasesNeeded = GetBlitzWinBaseCount(targetScore - winningProjectedScore, losingScoreRemaining)
+			end
+
+			return {
+				currentScoreAlliance = currentScoreAlliance,
+				currentScoreHorde = currentScoreHorde,
+				maxDuration = maxDuration,
+				projectedScoreAlliance = projectedScoreAlliance,
+				projectedScoreHorde = projectedScoreHorde,
+				endDuration = endDuration,
+				reachedMax = reachedMax,
+				winningFaction = winningFaction,
+				losingFaction = losingFaction,
+				losingScoreRemaining = losingScoreRemaining,
+				minBasesNeeded = minBasesNeeded,
+				maxBases = maxBases,
+				winTimes = winTimes,
+			}
+		end
+
+		local function BuildBlitzWinTooltip(tooltipFrame)
+			if not pointsPerBasePerTick then return end
+			local blitzState = PredictBlitzScore()
+			if not blitzState or not blitzState.winningFaction then return end
+
+			local finalScoreAlliance = blitzState.maxDuration > 0 and blitzState.projectedScoreAlliance or nil
+			local finalScoreHorde = blitzState.maxDuration > 0 and blitzState.projectedScoreHorde or nil
+			local finalTime = blitzState.reachedMax and blitzState.endDuration or nil
+			AddWinTooltipHeader(tooltipFrame, blitzState.losingFaction, blitzState.currentScoreAlliance, blitzState.currentScoreHorde, finalScoreAlliance, finalScoreHorde, finalTime)
+
+			if not AddWinTooltipStatus(tooltipFrame, blitzState.minBasesNeeded, #pointsPerBasePerTick) then
+				return
+			end
+
+			local tickInterval = tickIntervalSeconds or 2
+			for baseCount = blitzState.minBasesNeeded, blitzState.maxBases do
+				local winDuration = blitzState.winTimes and blitzState.winTimes[baseCount]
+				if not winDuration then
+					local rate = pointsPerBasePerTick[baseCount] / tickInterval
+					winDuration = rate > 0 and (blitzState.losingScoreRemaining / rate) or 0
+				end
+				local winDurationText = FormatTooltipTime(winDuration)
+				local rightText = format(L.tooltipBlitzWinIn, winDurationText)
+				AddWinTooltipRow(tooltipFrame, baseCount, blitzState.minBasesNeeded, rightText)
+			end
+		end
+
+		local function UpdateBlitzScoreBars()
+			local blitzState = PredictBlitzScore()
+			if not blitzState then
+				StopFinalScoreBar()
+				StopWinConditionBar()
+				return
+			end
+
+			-- Update win-condition bar before any Final bar early returns
+			if not blitzState.winningFaction then
+				StopWinConditionBar()
+			else
+				UpdateWinConditionBar(blitzState.winningFaction, blitzState.losingFaction, blitzState.minBasesNeeded, nil, false, BuildBlitzWinTooltip)
+			end
+
+			if blitzState.maxDuration <= 0 then
+				StopFinalScoreBar()
+				return
+			end
+
+			local duration = blitzState.reachedMax and blitzState.endDuration or nil
+			UpdateFinalScoreBar(blitzState.projectedScoreAlliance, blitzState.projectedScoreHorde, duration, blitzState.winningFaction, 1.5)
+		end
+
+		local function OnFallbackIdleTimeout()
+			fallbackIdleTimer = nil
+			fallbackIncreaseAlliance, fallbackIncreaseHorde = 0, 0
+			StopFinalScoreBar()
+		end
+
+		local function UpdateFallbackScoreBar()
+			if scoreAlliance >= maxScore or scoreHorde >= maxScore or (fallbackIncreaseAlliance <= 0 and fallbackIncreaseHorde <= 0) then
+				StopFinalScoreBar()
+				return
+			end
+
+			local nextTick = GetTimeUntilNextTick(fallbackTickInterval)
+			local finalScoreAlliance, finalScoreHorde, finalDuration, winningFaction = PredictFinalScore(scoreAlliance, scoreHorde, maxScore, fallbackIncreaseAlliance, fallbackIncreaseHorde, nextTick, fallbackTickInterval)
+			if finalDuration then
+				UpdateFinalScoreBar(finalScoreAlliance, finalScoreHorde, finalDuration, winningFaction, 1)
+			end
+		end
+
+		local function OnScoreUpdateTimer()
+			updateTimer = nil
+			if hasBaseResets then
+				RestorePendingBlitzResetBars()
+			end
+			if pointsPerBasePerTick and hasBaseResets then
+				UpdateBlitzScoreBars()
+			elseif pointsPerBasePerTick and basesWidgetID then
+				UpdateNormalScoreBars(false)
+			else
+				UpdateFallbackScoreBar()
+			end
+		end
+
+		local function ScheduleScoreUpdate()
+			if not updateTimer then
+				updateTimer = NewTimer(0.05, OnScoreUpdateTimer)
+			end
+		end
+
+		function OnAssaultTimerExpired()
+			winTimer = nil
+			if pointsPerBasePerTick and basesWidgetID and not hasBaseResets then
+				UpdateNormalScoreBars(true)
+			elseif customModuleWinState and pointsPerBasePerSecond then
+				ReevaluateCustomModuleWinState(true)
+			end
+		end
+
+		function RefreshScoreAndWinBars()
+			if pointsPerBasePerTick and (hasBaseResets or basesWidgetID) and activeMod then
+				ScheduleScoreUpdate()
+			elseif customModuleWinState and pointsPerBasePerSecond then
+				ReevaluateCustomModuleWinState(false)
+			end
+		end
+
+		local function UPDATE_UI_WIDGET(widgetInfo)
+			if not widgetInfo then return end
+			if hasBaseResets and HasPendingBlitzResetWidget(widgetInfo.widgetID) then
+				ScheduleScoreUpdate()
+				return
+			end
+			if pointsPerBasePerTick and basesWidgetID and not hasBaseResets and widgetInfo.widgetID == basesWidgetID then
+				ScheduleScoreUpdate()
+				return
+			end
+
+			local newAlliance, newHorde, newMax = ReadScoreWidget(widgetInfo)
+			if not newAlliance then return end
+			local currentTime = GetTime()
+
+			if pointsPerBasePerTick and (hasBaseResets or basesWidgetID) then
+				local scoreIncreaseAlliance = maxScore > 0 and (newAlliance - scoreAlliance) or 0
+				local scoreIncreaseHorde = maxScore > 0 and (newHorde - scoreHorde) or 0
+				if maxScore > 0 and scoreIncreaseAlliance == 0 and scoreIncreaseHorde == 0 and newMax == maxScore then
+					return
+				end
+				local isFlagCapture = not hasBaseResets and (scoreIncreaseAlliance > 65 or scoreIncreaseHorde > 65)
+				if not isFlagCapture and (scoreIncreaseAlliance > 0 or scoreIncreaseHorde > 0) then
+					lastTickTime = currentTime
+				end
+				maxScore, scoreAlliance, scoreHorde = newMax, newAlliance, newHorde
+				if isFlagCapture and onFlagCapture and scoreAlliance < maxScore and scoreHorde < maxScore then
+					onFlagCapture()
+				end
+				if scoreAlliance >= maxScore or scoreHorde >= maxScore then
+					updateTimer = CancelTimer(updateTimer)
+					if hasBaseResets then
+						UpdateBlitzScoreBars()
+					else
+						UpdateNormalScoreBars(false)
+					end
+				else
+					ScheduleScoreUpdate()
+				end
+				return
+			end
+
+			-- Legacy fallback for modes without basesWidgetID or pointsPerBasePerTick
+			if maxScore == 0 then
+				lastTickTime = currentTime
+				maxScore, scoreAlliance, scoreHorde = newMax, newAlliance, newHorde
+				return
+			end
+
+			local scoreIncreaseAlliance = newAlliance - scoreAlliance
+			local scoreIncreaseHorde = newHorde - scoreHorde
+			if scoreIncreaseAlliance == 0 and scoreIncreaseHorde == 0 then return end
+
+			local isFlagCapture = scoreIncreaseAlliance > 65 or scoreIncreaseHorde > 65
+			if isFlagCapture or scoreIncreaseAlliance < 0 or scoreIncreaseHorde < 0 or newAlliance >= newMax or newHorde >= newMax then
+				-- >65 increase means captured a flag/cart in EotS/DG/Darkspear. Scores can also reduce in old DG
+				lastTickTime = currentTime
+				maxScore, scoreAlliance, scoreHorde = newMax, newAlliance, newHorde
+				fallbackIncreaseAlliance, fallbackIncreaseHorde = 0, 0
+				updateTimer = CancelTimer(updateTimer)
+				fallbackIdleTimer = CancelTimer(fallbackIdleTimer)
+				StopFinalScoreBar()
+				if isFlagCapture and onFlagCapture and newAlliance < newMax and newHorde < newMax then
+					onFlagCapture()
+				end
+				return
+			end
+
+			local elapsed = currentTime - lastTickTime
+			if not tickIntervalSeconds and elapsed > 12 then
+				lastTickTime = currentTime
+				maxScore, scoreAlliance, scoreHorde = newMax, newAlliance, newHorde
+				fallbackIncreaseAlliance, fallbackIncreaseHorde = 0, 0
+				updateTimer = CancelTimer(updateTimer)
+				return
+			end
+
+			if elapsed > 0.5 then
+				lastTickTime = currentTime
+				maxScore, scoreAlliance, scoreHorde = newMax, newAlliance, newHorde
+				fallbackIncreaseAlliance, fallbackIncreaseHorde = scoreIncreaseAlliance, scoreIncreaseHorde
+				-- Use verified tick interval if configured, otherwise round elapsed to the nearest second
+				fallbackTickInterval = tickIntervalSeconds or max(1, floor(elapsed + 0.5))
+				CancelTimer(fallbackIdleTimer)
+				fallbackIdleTimer = NewTimer(tickIntervalSeconds and max(6, tickIntervalSeconds * 3) or 12, OnFallbackIdleTimeout)
+				ScheduleScoreUpdate()
+			else
+				-- Both teams tick in two separate events 0.00s apart, merge the second faction into the pending update
+				if scoreIncreaseAlliance > 0 then
+					scoreAlliance = newAlliance
+					fallbackIncreaseAlliance = scoreIncreaseAlliance
+				end
+				if scoreIncreaseHorde > 0 then
+					scoreHorde = newHorde
+					fallbackIncreaseHorde = scoreIncreaseHorde
 				end
 			end
 		end
-		function API:StartScoreEstimatorWoWForeverArathiBasin()
-			prevText = ""
-			curMod = self
-			prevAScore, prevHScore = 0, 0
-			maxscore, ascore, hscore = 2000, 0, 0
-			prevABases, prevHBases = 0, 0
-			aTime, hTime = 0, 0
-			prevfinalAScore, prevfinalHScore = 0, 0
 
-			self:RegisterEvent("UPDATE_UI_WIDGET", ScorePredictorWoWForeverArathiBasin)
+		local function GetTotalPointsPerSecond(pointsPerTick, tickInterval, totalBases)
+			if not pointsPerTick or not tickInterval or tickInterval <= 0 then
+				return nil
+			end
+			local count = totalBases or #pointsPerTick
+			if count == 0 then
+				return nil
+			end
+			local derived = {}
+			for i = 1, count do
+				local points = pointsPerTick[i]
+				if not points then
+					return nil
+				end
+				derived[i] = points / tickInterval
+			end
+			return derived
 		end
-		function API:StopScoreEstimator()
+
+		function API:StartWinCondition(config)
+			activeMod = self
+			StopWinConditionBar()
+			local resets = config.baseResetTimeSeconds and config.baseResetTimeSeconds > 0
+			if not config.hasFlagCaps and not resets then
+				pointsPerBasePerSecond = config.pointsPerBasePerSecond or GetTotalPointsPerSecond(config.pointsPerBasePerTick, config.tickIntervalSeconds, config.totalNumberOfBases)
+			else
+				pointsPerBasePerSecond = nil
+			end
+			totalNumberOfBases = config.totalNumberOfBases
+			baseAssaultFlagCastTimeSeconds = config.baseAssaultFlagCastTimeSeconds or 0
+		end
+
+		function API:UpdateWinCondition(state)
+			UpdateCustomModuleWinCondition(state)
+		end
+
+		function API:StopWinCondition()
+			StopWinConditionBar()
+			activeMod = nil
+			pointsPerBasePerSecond = nil
+			totalNumberOfBases = nil
+			baseAssaultFlagCastTimeSeconds = 0
+		end
+
+		function API:StartFinalScoreBar(finalScoreText, duration, faction)
+			StartFinalScoreBar(self, finalScoreText, duration, faction)
+		end
+
+		function API:StopFinalScoreBar()
+			StopFinalScoreBar(self)
+		end
+
+		function API:StartScorePredictor(config)
+			updateTimer = CancelTimer(updateTimer)
+			fallbackIdleTimer = CancelTimer(fallbackIdleTimer)
+			lastTickTime, fallbackTickInterval = 0, 0
+			maxScore, scoreAlliance, scoreHorde = 0, 0, 0
+			fallbackIncreaseAlliance, fallbackIncreaseHorde = 0, 0
+			self:StartWinCondition(config)
+			tickIntervalSeconds = config.tickIntervalSeconds
+			scoreWidgetID = config.widgetID
+			scoreWidgetIDs = config.widgetIDs
+			allianceWidgetID = config.allianceWidgetID
+			hordeWidgetID = config.hordeWidgetID
+			basesWidgetID = config.basesWidgetID
+			basesIconState = config.basesIconState or 2
+			onFlagCapture = config.onFlagCapture
+			pointsPerBasePerTick = config.pointsPerBasePerTick
+			local resetTimeSeconds = config.baseResetTimeSeconds or 0
+			blitzBaseScoreTimeSeconds = config.baseScoreTimeSeconds or resetTimeSeconds
+			hasBaseResets = resetTimeSeconds > 0
+			baseResetNeutralDelaySeconds = (hasBaseResets and blitzBaseScoreTimeSeconds > 0) and max(0, resetTimeSeconds - blitzBaseScoreTimeSeconds) or 0
+
+			self:RegisterEvent("UPDATE_UI_WIDGET", UPDATE_UI_WIDGET)
+			if pointsPerBasePerTick and (hasBaseResets or basesWidgetID) then
+				local initialAlliance, initialHorde, initialMax = ReadScoreWidget()
+				if initialAlliance then
+					maxScore, scoreAlliance, scoreHorde = initialMax, initialAlliance, initialHorde
+				end
+				-- Wait 0.05s so UPDATE_UI_WIDGET events queued during a /reload loading screen are ignored
+				ScheduleScoreUpdate()
+			end
+		end
+
+		function API:StopScorePredictor()
+			updateTimer = CancelTimer(updateTimer)
+			fallbackIdleTimer = CancelTimer(fallbackIdleTimer)
+			StopFinalScoreBar(self)
+			self:StopWinCondition()
+			tickIntervalSeconds = nil
+			scoreWidgetID = nil
+			scoreWidgetIDs = nil
+			allianceWidgetID = nil
+			hordeWidgetID = nil
+			basesWidgetID = nil
+			basesIconState = 2
+			onFlagCapture = nil
+			pointsPerBasePerTick = nil
+			hasBaseResets = false
+			blitzBaseScoreTimeSeconds = 0
+			baseResetNeutralDelaySeconds = 0
+			maxScore, scoreAlliance, scoreHorde = 0, 0, 0
+			lastTickTime, fallbackTickInterval = 0, 0
+			fallbackIncreaseAlliance, fallbackIncreaseHorde = 0, 0
 			self:UnregisterEvent("UPDATE_UI_WIDGET")
 		end
 	end
 
 	do
 		local GetPOITextureCoords = C_Minimap.GetPOITextureCoords
-		-- Easy world map icon checker
-		--local start = function(self) self:StartMoving() end
-		--local stop = function(self) self:StopMovingOrSizing() end
-		--local frames = {}
-		--do
-		--	local f = CreateFrame("Frame", nil, UIParent)
-		--	f:SetPoint("CENTER")
-		--	f:SetSize(24,24)
-		--	f:EnableMouse(true)
-		--	f:SetMovable(true)
-		--	f:RegisterForDrag("LeftButton")
-		--	f:SetScript("OnDragStart", start)
-		--	f:SetScript("OnDragStop", stop)
-		--	frames[1] = f
-		--	local tx = f:CreateTexture()
-		--	tx:SetAllPoints(f)
-		--	tx:SetTexture(136441) -- Interface\\Minimap\\POIIcons
-		--	tx:SetTexCoord(GetPOITextureCoords(1))
-		--	local n = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-		--	n:SetPoint("BOTTOM", f, "TOP")
-		--	n:SetText(1)
-		--end
-		--for i = 2, 250 do
-		--	local f = CreateFrame("Frame", nil, UIParent)
-		--	f:SetPoint("LEFT", frames[i-1], "RIGHT", 10, 0)
-		--	f:SetSize(24,24)
-		--	f:EnableMouse(true)
-		--	f:SetMovable(true)
-		--	f:RegisterForDrag("LeftButton")
-		--	f:SetScript("OnDragStart", start)
-		--	f:SetScript("OnDragStop", stop)
-		--	frames[i] = f
-		--	local tx = f:CreateTexture()
-		--	tx:SetAllPoints(f)
-		--	tx:SetTexture(136441) -- Interface\\Minimap\\POIIcons
-		--	tx:SetTexCoord(GetPOITextureCoords(i))
-		--	local n = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-		--	n:SetPoint("BOTTOM", f, "TOP")
-		--	n:SetText(i)
-		--end
-		local iconDataConflict = {
-			-- Graveyard
-			[4] = "colorAlliance",
-			[14] = "colorHorde",
-			-- Tower
-			[9] = "colorAlliance",
-			[12] = "colorHorde",
-			-- Mine/Stone
-			[17] = "colorAlliance",
-			[19] = "colorHorde",
-			-- Lumber/Wood
-			[22] = "colorAlliance",
-			[24] = "colorHorde",
-			-- Blacksmith/Anvil
-			[27] = "colorAlliance",
-			[29] = "colorHorde",
-			-- Farm/House
-			[32] = "colorAlliance",
-			[34] = "colorHorde",
-			-- Stables/Horse
-			[37] = "colorAlliance",
-			[39] = "colorHorde",
-			-- Workshop/Tent
-			[137] = "colorAlliance",
-			[139] = "colorHorde",
-			-- Hangar/Mushroom
-			[142] = "colorAlliance",
-			[144] = "colorHorde",
-			-- Docks/Anchor
-			[147] = "colorAlliance",
-			[149] = "colorHorde",
-			-- Oil/Refinery
-			[152] = "colorAlliance",
-			[154] = "colorHorde",
-			-- Market
-			[208] = "colorAlliance",
-			[209] = "colorHorde",
-			-- Ruins
-			[213] = "colorAlliance",
-			[214] = "colorHorde",
-			-- Shrine
-			[218] = "colorAlliance",
-			[219] = "colorHorde",
-		}
+		local conflictPOIs = nil
+		local conflictIcons = nil
 		local atlasColors = nil
 		local poiEnglishNames = nil
-		local capTime = 0
+		local baseResetIcons = nil
+		local baseResetWidgets = nil
+		local poiStatusPOIs = nil
+		local onPOIChange = nil
+		local baseResetTimeSeconds = 0
 		local curMod = nil
 		local path = {136441}
 		local GetIconData = function(icon)
@@ -1590,135 +2461,215 @@ do
 			return path
 		end
 		local landmarkCache = {}
-		local reportedUnknownPOIs = {}
+		local landmarkConflictCache = {}
+		local pendingInitialResetWidgets = {}
+		local poiInitialized = false
 		local GetAreaPOIForMap = C_AreaPoiInfo.GetAreaPOIForMap
 		local GetAreaPOIInfo = C_AreaPoiInfo.GetAreaPOIInfo
 		local GetAtlasInfo = C_Texture.GetAtlasInfo
-		local GetSpellName = C_Spell.GetSpellName
 		local GetBestMapForUnit = C_Map.GetBestMapForUnit
-		local IsRatedSoloRBG = C_PvP.IsRatedSoloRBG or function() return false end
+		local GetStatusBarWidgetVisualizationInfo = C_UIWidgetManager.GetStatusBarWidgetVisualizationInfo
+		local max, min = math.max, math.min
 
-		local function ReportUnknownPOI(areaPoiID, name, mapID, icon)
-			if not reportedUnknownPOIs[areaPoiID] then
-				reportedUnknownPOIs[areaPoiID] = true
-				print("|cFF33FF99Capping|r: NEW POI ID FOUND, TELL THE DEVS!", areaPoiID, name, mapID, icon)
-				geterrorhandler()("|cFF33FF99Capping|r: NEW POI ID FOUND, TELL THE DEVS! ".. tostring(areaPoiID) ..", ".. tostring(name) ..", ".. tostring(mapID) ..", ".. tostring(icon))
+		local function GetPOIIcon(icon, atlasName)
+			if icon then
+				return GetIconData(icon)
+			elseif atlasName then
+				local atlasTbl = GetAtlasInfo(atlasName)
+				return atlasTbl and { -- Begin Icon Texture
+					atlasTbl.file,
+					atlasTbl.leftTexCoord,
+					atlasTbl.rightTexCoord,
+					atlasTbl.topTexCoord,
+					atlasTbl.bottomTexCoord,
+				} -- End Icon Texture
 			end
 		end
 
-		local function UpdatePOI()
-			local curMapID = GetBestMapForUnit("player")
-			if not curMapID then return end
-			if type(capTime) == "table" then
-				if IsRatedSoloRBG() then
-					capTime = capTime[1]
+		local function GetConflictColor(areaPoiID, icon, atlasName)
+			if conflictPOIs and conflictPOIs[areaPoiID] then
+				return conflictPOIs[areaPoiID][1]
+			elseif icon and conflictIcons and conflictIcons[icon] then
+				return conflictIcons[icon]
+			elseif atlasName and atlasColors and atlasColors[atlasName] then
+				return atlasColors[atlasName]
+			end
+		end
+
+		local function SetPOIEnglishName(bar, areaPoiID, isReset)
+			local englishName = (poiEnglishNames and poiEnglishNames[areaPoiID]) or (conflictPOIs and conflictPOIs[areaPoiID] and conflictPOIs[areaPoiID][2])
+			if englishName then
+				if isReset then
+					local englishLabel = format("%s (Reset)", englishName)
+					bar:Set("capping:englishname", englishLabel)
 				else
-					capTime = capTime[2]
+					bar:Set("capping:englishname", englishName)
 				end
 			end
+		end
+
+		local function TryRestoreBlitzResetBar(widgetID, areaPoiID, name, icon, resetColor)
+			local widgetData = GetStatusBarWidgetVisualizationInfo(widgetID)
+			if widgetData and widgetData.shownState == 1 and widgetData.barValue and widgetData.barValue > 0 and widgetData.barMax and widgetData.barMax > 0 then
+				-- Blizzard's base timer widget counts scoring time (45s) instead of the time until you can cap the base again (50s)
+				-- and drops 45 -> 44 immediately on capture, so add 1 + delay to recover full reset time.
+				local delay = max(0, baseResetTimeSeconds - widgetData.barMax)
+				local remaining = min(baseResetTimeSeconds, widgetData.barValue + 1 + delay)
+				local resetLabel = format(L.nodeReset, name)
+				local iconData = GetIconData(icon)
+				local bar = curMod:StartBar(resetLabel, remaining, iconData, resetColor, nil, baseResetTimeSeconds)
+				bar:Set("capping:poireset", areaPoiID)
+				SetPOIEnglishName(bar, areaPoiID, true)
+				return true
+			end
+			return false
+		end
+
+		function HasPendingBlitzResetWidget(widgetID)
+			return pendingInitialResetWidgets[widgetID] ~= nil
+		end
+
+		-- Restore timers after UI Reload once via OnScoreUpdateTimer.
+		-- On /reload, WoW queues widget updates during the loading screen and triggers them like a "catch up" (5>4>3>2 instantly) right
+		-- after UPDATE_BATTLEFIELD_STATUS, so reading early produces bad timers.
+		-- Using a delay catches late widgets without respawning cancelled bars.
+		function RestorePendingBlitzResetBars()
+			if not next(pendingInitialResetWidgets) or not curMod then
+				return
+			end
+			local curMapID = GetBestMapForUnit("player")
+			if not curMapID then
+				return
+			end
+			for widgetID, areaPoiID in next, pendingInitialResetWidgets do
+				local poiInfo = GetAreaPOIInfo(curMapID, areaPoiID)
+				local resetColor = poiInfo and poiInfo.textureIndex and baseResetIcons and baseResetIcons[poiInfo.textureIndex]
+				local resetWidgetPair = baseResetWidgets and baseResetWidgets[areaPoiID]
+				if not resetColor or not resetWidgetPair or resetWidgetPair[resetColor] ~= widgetID then
+					pendingInitialResetWidgets[widgetID] = nil
+				elseif TryRestoreBlitzResetBar(widgetID, areaPoiID, poiInfo.name, poiInfo.textureIndex, resetColor) then
+					pendingInitialResetWidgets[widgetID] = nil
+				end
+			end
+		end
+
+		local function AREA_POIS_UPDATED()
+			local curMapID = GetBestMapForUnit("player")
+			if not curMapID then return end
 			local pois = GetAreaPOIForMap(curMapID)
+			if #pois == 0 then return end
+			local isInitial = not poiInitialized
+			poiInitialized = true
+			local poiChanged = false
 			for i = 1, #pois do
 				local tbl = GetAreaPOIInfo(curMapID, pois[i])
 				if tbl then
 					local name, icon, atlasName, areaPoiID = tbl.name, tbl.textureIndex, tbl.atlasName, tbl.areaPoiID
-					if icon then
-						local prevIcon = landmarkCache[name]
-						if prevIcon ~= icon then
-							landmarkCache[name] = icon
-							if iconDataConflict[icon] then
-								local bar = curMod:StartBar(name, capTime, GetIconData(icon), iconDataConflict[icon])
-								bar:Set("capping:poiid", areaPoiID)
-								if poiEnglishNames then
-									local englishName = poiEnglishNames[areaPoiID]
-									if englishName then
-										bar:Set("capping:englishname", englishName)
-									else
-										ReportUnknownPOI(areaPoiID, name, curMapID, icon)
+					local visual = icon or atlasName
+					if visual then
+						local prevVisual = landmarkCache[name]
+						if prevVisual ~= visual then
+							local prevConflictColor = landmarkConflictCache[name]
+							local conflictColor = GetConflictColor(areaPoiID, icon, atlasName)
+							landmarkCache[name] = visual
+							landmarkConflictCache[name] = conflictColor
+							poiChanged = true
+							if not isInitial and baseResetWidgets then
+								local resetWidgetPair = baseResetWidgets[areaPoiID]
+								if resetWidgetPair then
+									if resetWidgetPair.colorAlliance then
+										pendingInitialResetWidgets[resetWidgetPair.colorAlliance] = nil
 									end
-								end
-								if icon == 137 or icon == 139 then -- Workshop in IoC
-									curMod:StopBar((GetSpellName(56661))) -- Build Siege Engine
-								end
-							else
-								curMod:StopBar(name)
-								if (icon == 136 or icon == 138) and (prevIcon == 137 or prevIcon == 139) then -- Workshop in IoC
-									curMod:StartBar(GetSpellName(56661), 181, 252187, icon == 136 and "colorAlliance" or "colorHorde") -- Build Siege Engine, 252187 = ability_vehicle_siegeengineram
-								elseif icon == 2 or icon == 3 or icon == 151 or icon == 153 or icon == 18 or icon == 20 then
-									-- Horde mine, Alliance mine, Alliance Refinery, Horde Refinery, Alliance Quarry, Horde Quarry
-									local _, _, _, id = UnitPosition("player")
-									if id == 30 or id == 628 or id == 2197 then -- Alterac Valley, IoC, Korrak's Revenge (WoW 15th)
-										local bar = curMod:StartBar(name, 3600, GetIconData(icon), (icon == 3 or icon == 151 or icon == 18) and "colorAlliance" or "colorHorde", true) -- Paused bar for mine status
-										bar:Pause()
-										bar:SetFill(false)
-										bar:SetTimeVisibility(false)
-										bar:Set("capping:customchat", function() end)
+									if resetWidgetPair.colorHorde then
+										pendingInitialResetWidgets[resetWidgetPair.colorHorde] = nil
 									end
 								end
 							end
-						end
-					elseif atlasName then
-						if landmarkCache[name] ~= atlasName then
-							--print(name, atlasName)
-							landmarkCache[name] = atlasName
-							if atlasColors and atlasColors[atlasName] then
-								local atlasTbl = GetAtlasInfo(atlasName)
-								local iconTbl = atlasTbl and { -- Begin Icon Texture
-									atlasTbl.file,
-									atlasTbl.leftTexCoord,
-									atlasTbl.rightTexCoord,
-									atlasTbl.topTexCoord,
-									atlasTbl.bottomTexCoord,
-								} -- End Icon Texture
-								local bar = curMod:StartBar(
-									name,
-									capTime,
-									iconTbl,
-									atlasColors[atlasName] -- Color
-								)
-								bar:Set("capping:poiid", areaPoiID)
-								if poiEnglishNames then
-									local englishName = poiEnglishNames[areaPoiID]
-									if englishName then
-										bar:Set("capping:englishname", englishName)
-									else
-										ReportUnknownPOI(areaPoiID, name, curMapID, atlasName)
-									end
+							if conflictColor then
+								if not isInitial then
+									curMod:StopBarByData("capping:poireset", areaPoiID)
+									local iconData = GetPOIIcon(icon, atlasName)
+									local bar = curMod:StartBar(name, baseCaptureTimeSeconds, iconData, conflictColor)
+									bar:Set("capping:poiid", areaPoiID)
+									SetPOIEnglishName(bar, areaPoiID)
 								end
-								--if atlasName == WORKSHOPHORDE or atlasName == WORKSHOPALLIANCE then -- Workshop in IoC
-								--	curMod:StopBar((GetSpellName(56661))) -- Build Siege Engine
-								--end
 							else
 								curMod:StopBar(name)
-								--if icon == 136 or icon == 138 then -- Workshop in IoC
-								--	curMod:StartBar(GetSpellName(56661), 181, 252187, icon == 136 and "colorAlliance" or "colorHorde") -- Build Siege Engine, 252187 = ability_vehicle_siegeengineram
-								--elseif icon == 2 or icon == 3 or icon == 151 or icon == 153 or icon == 18 or icon == 20 then
-								--	-- Horde mine, Alliance mine, Alliance Refinery, Horde Refinery, Alliance Quarry, Horde Quarry
-								--	local _, _, _, id = UnitPosition("player")
-								--	if id == 30 or id == 628 then -- Alterac Valley, IoC
-								--		local bar = curMod:StartBar(name, 3600, GetIconData(icon), (icon == 3 or icon == 151 or icon == 18) and "colorAlliance" or "colorHorde", true) -- Paused bar for mine status
-								--		bar:Pause()
-								--		bar:SetTimeVisibility(false)
-								--		bar:Set("capping:customchat", function() end)
-								--	end
-								--end
+								curMod:StopBarByData("capping:poireset", areaPoiID)
+								if baseResetTimeSeconds > 0 and baseResetIcons and icon then
+									local resetColor = baseResetIcons[icon]
+									if resetColor then
+										if prevConflictColor == resetColor then
+											local resetLabel = format(L.nodeReset, name)
+											local iconData = GetIconData(icon)
+											local bar = curMod:StartBar(resetLabel, baseResetTimeSeconds, iconData, resetColor)
+											bar:Set("capping:poireset", areaPoiID)
+											SetPOIEnglishName(bar, areaPoiID, true)
+										elseif isInitial and baseResetWidgets then
+											-- Queue for OnScoreUpdateTimer, to restore timers AFTER /reload widget draining completes
+											local resetWidgetPair = baseResetWidgets[areaPoiID]
+											local resetWidgetID = resetWidgetPair and resetWidgetPair[resetColor]
+											if resetWidgetID then
+												pendingInitialResetWidgets[resetWidgetID] = areaPoiID
+											end
+										end
+									end
+								end
+								local statusColor = poiStatusPOIs and poiStatusPOIs[areaPoiID]
+								if statusColor then
+									local iconData = GetPOIIcon(icon, atlasName)
+									local bar = curMod:StartBar(name, 3600, iconData, statusColor, true)
+									ConfigurePausedBar(bar)
+								end
+							end
+							if onPOIChange and not isInitial then
+								onPOIChange(areaPoiID, prevConflictColor)
 							end
 						end
 					end
 				end
 			end
+			if poiChanged then
+				RefreshScoreAndWinBars()
+			end
 		end
 
-		function API:StartFlagCaptures(bgcaptime, colors, englishNames)
-			atlasColors = colors
-			poiEnglishNames = englishNames
-			capTime = bgcaptime -- cap time
+		function API:StartFlagCaptures(config)
+			baseCaptureTimeSeconds = config.baseCaptureTimeSeconds or 0
+			conflictPOIs = config.conflictPOIs
+			conflictIcons = config.conflictIcons
+			atlasColors = config.atlasColors
+			poiEnglishNames = config.englishNames
+			baseResetTimeSeconds = config.baseResetTimeSeconds or 0
+			baseResetIcons = config.baseResetIcons
+			baseResetWidgets = config.baseResetWidgets
+			poiStatusPOIs = config.statusPOIs
+			onPOIChange = config.onPOIChange
 			landmarkCache = {}
+			landmarkConflictCache = {}
+			pendingInitialResetWidgets = {}
+			poiInitialized = false
 			curMod = self
-			self:RegisterEvent("AREA_POIS_UPDATED", UpdatePOI)
+			self:RegisterEvent("AREA_POIS_UPDATED", AREA_POIS_UPDATED)
+			AREA_POIS_UPDATED()
 		end
 
 		function API:StopFlagCaptures()
+			conflictPOIs = nil
+			conflictIcons = nil
+			atlasColors = nil
 			poiEnglishNames = nil
+			baseResetIcons = nil
+			baseResetWidgets = nil
+			poiStatusPOIs = nil
+			onPOIChange = nil
+			landmarkCache = {}
+			landmarkConflictCache = {}
+			pendingInitialResetWidgets = {}
+			poiInitialized = false
+			curMod = nil
+			baseCaptureTimeSeconds = 0
+			baseResetTimeSeconds = 0
 			self:UnregisterEvent("AREA_POIS_UPDATED")
 		end
 
@@ -1729,20 +2680,17 @@ do
 			for i = 1, #pois do
 				local tbl = GetAreaPOIInfo(uiMapID, pois[i])
 				if tbl then
-					local name, icon, areaPoiID = tbl.name, tbl.textureIndex, tbl.areaPoiID
+					local name, icon, atlasName, areaPoiID = tbl.name, tbl.textureIndex, tbl.atlasName, tbl.areaPoiID
 					local timer = inProgressDataTbl[areaPoiID]
-					if timer and iconDataConflict[icon] then
-						landmarkCache[name] = icon
-						local bar = self:StartBar(name, timer, GetIconData(icon), iconDataConflict[icon], nil, maxBarTime)
+					local conflictColor = timer and GetConflictColor(areaPoiID, icon, atlasName)
+					if conflictColor then
+						local visual = icon or atlasName
+						landmarkCache[name] = visual
+						landmarkConflictCache[name] = conflictColor
+						local iconData = GetPOIIcon(icon, atlasName)
+						local bar = self:StartBar(name, timer, iconData, conflictColor, nil, maxBarTime)
 						bar:Set("capping:poiid", areaPoiID)
-						if poiEnglishNames then
-							local englishName = poiEnglishNames[areaPoiID]
-							if englishName then
-								bar:Set("capping:englishname", englishName)
-							else
-								ReportUnknownPOI(areaPoiID, name, uiMapID, icon)
-							end
-						end
+						SetPOIEnglishName(bar, areaPoiID)
 					end
 				end
 			end
@@ -1750,60 +2698,62 @@ do
 	end
 
 	do
-		local GetOptions = C_GossipInfo.GetOptions
-		local SelectOption = C_GossipInfo.SelectOption
-		function API:GetGossipNumOptions()
-			local gossipOptions = GetOptions()
-			return #gossipOptions
-		end
-		function API:GetGossipID(id)
-			local gossipOptions = GetOptions()
-			for i = 1, #gossipOptions do
-				local gossipTable = gossipOptions[i]
-				if gossipTable.gossipOptionID == id then
-					return true
-				end
-			end
-		end
-		function API:SelectGossipID(id)
-			SelectOption(id)
-		end
-	end
+		local IsRatedSoloRBG = C_PvP.IsRatedSoloRBG
+		local IsRatedBattleground = C_PvP.IsRatedBattleground
+		local IsInBrawl = C_PvP.IsInBrawl
+		local modeKeys = {
+			normal = true,
+			solo = true,
+			rated = true,
+			brawl = true,
+		}
 
-	do
-		local GetAvailableQuests = C_GossipInfo.GetAvailableQuests
-		function API:GetGossipAvailableQuestID(id)
-			local gossipOptions = GetAvailableQuests()
-			for i = 1, #gossipOptions do
-				local gossipTable = gossipOptions[i]
-				if gossipTable.questID == id then
-					return true
+		function API:GetActiveMode()
+			if not mod.isRetail then
+				return "normal"
+			elseif IsRatedSoloRBG() then
+				return "solo"
+			elseif IsRatedBattleground() then
+				return "rated"
+			elseif IsInBrawl() then
+				return "brawl"
+			end
+			return "normal"
+		end
+		mod.GetActiveMode = API.GetActiveMode
+
+		local function BuildModeConfig(zoneConfig, modeConfig)
+			local config = {}
+			for k, v in next, zoneConfig do
+				if not modeKeys[k] then
+					config[k] = v
 				end
 			end
+			for k, v in next, modeConfig do
+				config[k] = v
+			end
+			return config
 		end
-	end
-	do
-		local SelectAvailableQuest = C_GossipInfo.SelectAvailableQuest
-		function API:SelectGossipAvailableQuestID(id)
-			SelectAvailableQuest(id)
-		end
-	end
-	do
-		local GetActiveQuests = C_GossipInfo.GetActiveQuests
-		function API:GetGossipActiveQuestID(id)
-			local gossipOptions = GetActiveQuests()
-			for i = 1, #gossipOptions do
-				local gossipTable = gossipOptions[i]
-				if gossipTable.questID == id then
-					return true
-				end
+
+		function API:StartZone(zoneConfig)
+			local mode = self:GetActiveMode()
+			local modeConfig = zoneConfig[mode]
+			if not modeConfig then
+				return
+			end
+
+			local config = BuildModeConfig(zoneConfig, modeConfig)
+			if config.baseCaptureTimeSeconds then
+				self:StartFlagCaptures(config)
+			end
+			if config.widgetID or config.widgetIDs or config.allianceWidgetID then
+				self:StartScorePredictor(config)
 			end
 		end
-	end
-	do
-		local SelectActiveQuest = C_GossipInfo.SelectActiveQuest
-		function API:SelectGossipActiveQuestID(id)
-			SelectActiveQuest(id)
+
+		function API:StopZone()
+			self:StopScorePredictor()
+			self:StopFlagCaptures()
 		end
 	end
 
@@ -1821,6 +2771,7 @@ end
 --
 
 core = mod:NewMod()
+mod.core = core
 function core:PLAYER_LOGIN()
 	self:UnregisterEvent("PLAYER_LOGIN")
 	UpdateProfile()
@@ -1833,50 +2784,52 @@ end
 core:RegisterEvent("PLAYER_LOGIN")
 
 do
-	local loc = GetLocale()
-	local needsLocale = {
-		itIT = "Italian",
-		zhTW = "zhTW",
-	}
-	if needsLocale[loc] then
-		function core:LOADING_SCREEN_DISABLED()
-			self:UnregisterEvent("LOADING_SCREEN_DISABLED")
-			self:Timer(0, function() -- Timers aren't fully functional until 1 frame after loading is done
-				self:Timer(15, function()
-					print("|cFF33FF99Capping|r is missing locale for ".. needsLocale[loc] .." and needs your help! Please visit the project page on GitHub for more info.")
-				end)
-			end)
-		end
-		core:RegisterEvent("LOADING_SCREEN_DISABLED")
-	end
-end
-
-do
 	local prevZone = nil
+	local pendingZone, pendingZoneID = nil, nil
 	local GetInstanceInfo = GetInstanceInfo
+	local GetBattlefieldStatus = GetBattlefieldStatus
+
+	function core:UPDATE_BATTLEFIELD_STATUS(queueId)
+		if GetBattlefieldStatus(queueId) == "active" then
+			self:UnregisterEvent("UPDATE_BATTLEFIELD_STATUS")
+			local zoneKey, id = pendingZone, pendingZoneID
+			pendingZone, pendingZoneID = nil, nil
+			if zoneKey then
+				prevZone = zoneKey
+				local zoneMod = zoneIds[zoneKey]
+				zoneMod:EnterZone(id)
+				if mod.debug then
+					mod.debug.Start()
+				end
+			end
+		end
+	end
+
 	function core:PLAYER_ENTERING_WORLD()
 		local _, instanceType, _, _, _, _, _, id = GetInstanceInfo()
-		if zoneIds[id] then
-			prevZone = id
+		local zoneKey = zoneIds[id] and id or zoneIds[instanceType] and instanceType or nil
+		if zoneKey then
+			pendingZone, pendingZoneID = zoneKey, id
 			self:RegisterEvent("PLAYER_LEAVING_WORLD")
-			zoneIds[id]:EnterZone(id)
-		elseif zoneIds[instanceType] then
-			prevZone = instanceType
-			self:RegisterEvent("PLAYER_LEAVING_WORLD")
-			zoneIds[instanceType]:EnterZone(id)
+			self:RegisterEvent("UPDATE_BATTLEFIELD_STATUS")
 		end
 	end
+
 	function core:PLAYER_LEAVING_WORLD()
 		self:UnregisterEvent("PLAYER_LEAVING_WORLD")
+		self:UnregisterEvent("UPDATE_BATTLEFIELD_STATUS")
+		pendingZone, pendingZoneID = nil, nil
 		self:StopAllBars()
-		zoneIds[prevZone]:ExitZone()
-		prevZone = nil
+		if prevZone then
+			zoneIds[prevZone]:ExitZone()
+			prevZone = nil
+		end
 	end
 end
 
 function core:Test(locale)
-	core:StartBar(locale.queueBars, 100, 236396, "colorQueue") -- Interface/Icons/Achievement_BG_winWSG
-	core:StartBar(locale.otherBars, 75, 1582141, "colorOther") -- Interface/Icons/Achievement_PVP_Legion03
+	core:StartBar(locale.queueBars, 100, mod.isTBC and 136106 or 236396, "colorQueue") -- Interface/Icons/Spell_nature_timestop or Achievement_BG_winWSG
+	core:StartBar(locale.otherBars, 75, mod.isClassic and 132333 or 1582141, "colorOther") -- Interface/Icons/Ability_warrior_battleshout or Achievement_PVP_Legion03
 	core:StartBar(locale.allianceBars, 45, 132486, "colorAlliance") -- Interface/Icons/INV_BannerPVP_02
 	core:StartBar(locale.hordeBars, 25, 132485, "colorHorde") -- Interface/Icons/INV_BannerPVP_01
 end
@@ -1907,16 +2860,15 @@ do
 	UpdateMover()
 	RefixPosition()
 
-	local tooltip = CreateFrame("GameTooltip", "CappingTooltip", UIParent, "GameTooltipTemplate")
 	mover:SetScript("OnEnter", function(f)
-		tooltip:ClearLines()
+		HideBarTooltip()
 		tooltip:SetOwner(f, db.profile.growUp and "ANCHOR_BOTTOM" or "ANCHOR_TOP")
 		tooltip:AddLine(L.anchorTooltip, 0.2, 1, 0.2, 1)
 		tooltip:AddLine(L.anchorTooltipNote, 1, 1, 1, 1)
 		tooltip:Show()
 	end)
-	mover:SetScript("OnLeave", function() tooltip:Hide() end)
-	mover:SetScript("OnHide", function() tooltip:Hide() end)
+	mover:SetScript("OnLeave", function(f) if tooltip:GetOwner() == f then tooltip:Hide() end end)
+	mover:SetScript("OnHide", function(f) if tooltip:GetOwner() == f then tooltip:Hide() end end)
 	mover:SetScript("OnDragStart", function()
 		if db.profile.position[5] == defaults.profile.position[5] then
 			frame:StartMoving()

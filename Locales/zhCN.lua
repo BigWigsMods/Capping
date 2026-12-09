@@ -1,17 +1,26 @@
 
-if GetLocale() ~= "zhCN" then return end
 local _, mod = ...
 local L = mod.L
 
 L.battleBegins = "战斗即将开始"
 L.finalScore = "最终：%d - %d"
+L.alliance = "联盟"
+L.horde = "部落"
+--L.youNeedBases = "You need %d |4base:bases;"
+--L.enemyNeedsBases = "Enemy needs %d |4base:bases;"
+--L.youveWon = "You've Won"
+--L.youveLost = "You've Lost"
+--L.tooltipWinConditions = "Win Conditions (%s)"
+--L.tooltipCurrentScore = "Current: %d - %d"
+--L.tooltipBasesNotEnough = "%d |4base:bases; won't be enough."
+--L.tooltipBasesCount = "%d |4base:bases;"
+--L.tooltipWinConditionRow = "Assault within %s (win in %s)"
+--L.tooltipBlitzWinIn = "Win in %s"
+--L.tooltipNoComeback = "Comeback is no longer possible."
+--L.nodeReset = "%s (Reset)"
 L.flagRespawns = "旗帜即将刷新"
+--L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "剩余时间"
-
-L.takenTheFlagTrigger = "^(.+)夺走了旗帜！"
-L.hasTakenTheTrigger = "夺取了"
-L.droppedTrigger = "丢掉了"
-L.capturedTheTrigger = "夺取"
 
 L.hordeGate = "部落大门"
 L.allianceGate = "联盟大门"
@@ -69,6 +78,10 @@ L.fangraal = "范加尔"
 
 -- Arena
 L.arenaStartTrigger = "竞技场战斗开始了！"
-L.arenaStart60s = "竞技场战斗将在一分钟后开始！"
-L.arenaStart30s = "竞技场战斗将在三十秒后开始！"
-L.arenaStart15s = "竞技场战斗将在十五秒后开始！"
+
+-- Temple of Kotmogu
+--L.greenOrb = "Green"
+--L.purpleOrb = "Purple"
+--L.blueOrb = "Blue"
+--L.orangeOrb = "Orange"
+--L.orbPointsBonus = "Orb Points x4"

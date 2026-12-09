@@ -1,17 +1,26 @@
 
-if GetLocale() ~= "deDE" then return end
 local _, mod = ...
 local L = mod.L
 
 L.battleBegins = "Schlachtfeld beginnt"
 L.finalScore = "Endstand: %d - %d"
+L.alliance = "Allianz"
+L.horde = "Horde"
+--L.youNeedBases = "You need %d |4base:bases;"
+--L.enemyNeedsBases = "Enemy needs %d |4base:bases;"
+--L.youveWon = "You've Won"
+--L.youveLost = "You've Lost"
+--L.tooltipWinConditions = "Win Conditions (%s)"
+--L.tooltipCurrentScore = "Current: %d - %d"
+--L.tooltipBasesNotEnough = "%d |4base:bases; won't be enough."
+--L.tooltipBasesCount = "%d |4base:bases;"
+--L.tooltipWinConditionRow = "Assault within %s (win in %s)"
+--L.tooltipBlitzWinIn = "Win in %s"
+--L.tooltipNoComeback = "Comeback is no longer possible."
+--L.nodeReset = "%s (Reset)"
 L.flagRespawns = "Flaggen"
+--L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Verbleibende Zeit"
-
-L.takenTheFlagTrigger = "^(.+) hat die Fahne erobert!"
-L.hasTakenTheTrigger = "eingenommen!"
-L.droppedTrigger = "fallen lassen!"
-L.capturedTheTrigger = "errungen!"
 
 L.hordeGate = "Hordentor"
 L.allianceGate = "Allianztor"
@@ -69,6 +78,10 @@ L.fangraal = "Fangraal"
 
 -- Arena
 L.arenaStartTrigger = "Der Arenakampf hat begonnen!"
-L.arenaStart60s = "Noch eine Minute bis der Arenakampf beginnt!"
-L.arenaStart30s = "Noch dreißig Sekunden bis der Arenakampf beginnt!"
-L.arenaStart15s = "Noch fünfzehn Sekunden bis der Arenakampf beginnt!"
+
+-- Temple of Kotmogu
+--L.greenOrb = "Green"
+--L.purpleOrb = "Purple"
+--L.blueOrb = "Blue"
+--L.orangeOrb = "Orange"
+--L.orbPointsBonus = "Orb Points x4"
