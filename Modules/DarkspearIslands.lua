@@ -39,6 +39,7 @@ do
 		conflictIcons = conflictIcons,
 		englishNames = poiEnglishNames,
 		widgetID = 7467,
+		basesWidgetID = 7860,
 		totalNumberOfBases = 4,
 		hasFlagCaps = true,
 		onFlagCapture = OnFlagCapture,
@@ -49,7 +50,7 @@ do
 				2, -- 1 base: +2 every 2s
 				3, -- 2 bases: +3 every 2s
 				4, -- 3 bases: +4 every 2s
-				-- 4 bases: unverified
+				50, -- 4 bases: +50 every 2s
 			},
 			flagCapPointsPerBase = {
 				75, -- 1 base: +75
