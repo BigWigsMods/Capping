@@ -49,7 +49,6 @@ local requiredLogs = mod.isRetail and {
 	},
 	[2656] = { solo = true, rated = true }, -- Deephaul Ravine
 } or mod.isForever and {
-	[30] = { normal = true }, -- Alterac Valley
 	[2997] = { -- Darkspear Islands
 		normal = { widgetID = 7467, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [75] = true, [85] = true, [100] = true } }, -- 4 bases & 4-base flag cap unverified
 	},
@@ -347,7 +346,7 @@ local function PLAYER_LEAVING_WORLD()
 			ok3, encoded = pcall(C_EncodingUtil_EncodeBase64, compressed)
 		end
 		if ok3 and encoded then
-			local encodedLog = "CAPLOG1:" .. encoded
+			local encodedLog = "```CAPLOG1:" .. encoded .. "```"
 			logPopup:ShowLog(encodedLog)
 		else
 			print("CappingDebug encode failed:", ok1, ok2, ok3, not ok1 and serialized or not ok2 and compressed or encoded)
