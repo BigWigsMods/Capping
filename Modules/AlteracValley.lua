@@ -258,7 +258,7 @@ do
 	end
 end
 
-local avCapTime = isRetail and 242 or (isForever or isVanilla) and 300 or 245
+local avCapTime = isRetail and 242 or isForever and 301 or isVanilla and 300 or 245
 local StartClassicSync, StopClassicSync
 if isClassic then
 	local SendAddonMessage = C_ChatInfo.SendAddonMessage
@@ -585,7 +585,7 @@ do
 			[1102] = "colorHorde", -- Coldtooth Mine
 		},
 		normal = {
-			baseCaptureTimeSeconds = avCapTime, -- 300 on Forever & Vanilla, 245 on TBC-Mists, 242 on Retail
+			baseCaptureTimeSeconds = avCapTime, -- 301 on Forever, 300 on Vanilla, 245 on TBC-Mists, 242 on Retail
 		},
 	}
 
