@@ -48,11 +48,7 @@ local requiredLogs = mod.isRetail and {
 		rated = true,
 	},
 	[2656] = { solo = true, rated = true }, -- Deephaul Ravine
-} or mod.isForever and {
-	[2997] = { -- Darkspear Islands
-		normal = { widgetID = 7467, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [50] = true, [75] = true, [85] = true, [100] = true } }, -- 4-base flag cap unverified
-	},
-} or { -- Classic
+} or mod.isClassic and {
 	[30] = { normal = true }, -- Alterac Valley
 	[489] = { normal = true }, -- Warsong Gulch
 	[529] = { normal = true }, -- Arathi Basin
@@ -61,7 +57,7 @@ local requiredLogs = mod.isRetail and {
 	[726] = { normal = true }, -- Twin Peaks
 	[761] = { normal = true }, -- The Battle for Gilneas
 	[1105] = { normal = true }, -- Deepwind Gorge
-}
+} or {}
 
 local startTime = 0
 local sessionLog = nil
