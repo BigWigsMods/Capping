@@ -28,8 +28,9 @@ local zoneConfig = {
 			4, -- 1 cart: +4 every 2s
 			9, -- 2 carts: +9 every 2s
 		},
-		flagCapPointsPerBase = { -- Crystal capture +200 (204/209 are +200 batched with a +4/+9 tick), 1-cart capture +100 (2-cart capture unverified)
-			200,
+		flagCapPointsPerBase = { -- Crystal capture +200 (204/209 are +200 batched with a +4/+9 tick)
+			100, -- 1 cart: +100
+			200, -- 2 carts: +200 (crystal also +200)
 		},
 	},
 	rated = {},
