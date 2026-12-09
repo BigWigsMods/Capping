@@ -1,10 +1,14 @@
 
-local mod, L, cap, isRetail, isForever, buffMod
+local mod, L, cap, isRetail, isForever, isClassic, isVanilla, isTBC, flavor, buffMod
 do
 	local _, core = ...
 	mod, L, cap = core:NewMod()
 	isRetail = core.isRetail
 	isForever = core.isForever
+	isClassic = core.isClassic
+	isVanilla = core.isVanilla
+	isTBC = core.isTBC
+	flavor = core.flavor
 	if isForever then
 		buffMod = core:NewMod()
 	end
@@ -16,22 +20,31 @@ do
 	local GetNumGossipAvailableQuests = C_GossipInfo.GetNumAvailableQuests
 	local GetGossipAvailableQuests = C_GossipInfo.GetAvailableQuests
 	local GetGossipOptions = C_GossipInfo.GetOptions
+	local SelectGossipOption = C_GossipInfo.SelectOption
+	local SelectGossipAvailableQuest = C_GossipInfo.SelectAvailableQuest
+	local SelectGossipActiveQuest = C_GossipInfo.SelectActiveQuest
 	local GetItemCount = C_Item.GetItemCount
-	local IsQuestComplete = C_QuestLog.IsComplete
+	local IsQuestComplete = C_QuestLog.IsComplete or IsQuestComplete
 	local UnitFactionGroup = UnitFactionGroup
 	local UnitIsMercenary = UnitIsMercenary
 
 	local knownBadGossipIDs = {
 		-- Open Quest to Smith or Murgot
-		[30907] = true, -- alliance
-		[30908] = true, -- alliance
-		[30909] = true, -- alliance
-		[97828] = true, -- How many more supplies are needed for the next upgrade? [Murgot Deepforge (13257) Alliance] (WoW Forever)
-		[97829] = true, -- How many more supplies are needed for the next upgrade? [Murgot Deepforge (13257) Alliance] (WoW Forever)
-		[97830] = true, -- How many more supplies are needed for the next upgrade? [Murgot Deepforge (13257) Alliance] (WoW Forever)
-		[35739] = true, -- horde
-		[35740] = true, -- horde
-		[35741] = true, -- horde
+		[30907] = true, -- [Alliance]
+		[30908] = true, -- [Alliance]
+		[30909] = true, -- [Alliance]
+		[97828] = true, -- How many more supplies are needed for the next upgrade? [Murgot Deepforge (13257) - Alliance] (WoW Forever)
+		[97829] = true, -- How many more supplies are needed for the next upgrade? [Murgot Deepforge (13257) - Alliance] (WoW Forever)
+		[97830] = true, -- How many more supplies are needed for the next upgrade? [Murgot Deepforge (13257) - Alliance] (WoW Forever)
+		[97507] = true, -- How many more supplies are needed for the next upgrade? [Smith Regzar (13176) - Horde] (WoW Forever / Classic Era)
+		[97508] = true, -- How many more supplies are needed for the next upgrade? [Smith Regzar (13176) - Horde] (WoW Forever / Classic Era)
+		[97509] = true, -- How many more supplies are needed for the next upgrade? [Smith Regzar (13176) - Horde] (WoW Forever / Classic Era)
+		[116948] = true, -- [Alliance] (TBC)
+		[116949] = true, -- [Alliance] (TBC)
+		[35739] = true, -- [Horde]
+		[35740] = true, -- [Horde]
+		[35741] = true, -- [Horde]
+		[116628] = true, -- [Horde] (TBC)
 
 		[29176] = true, -- How many more supplies are needed to send ground assaults? [Stormpike Quartermaster (12096) - Alliance]
 		[97018] = true, -- How many more supplies are needed to send ground assaults? [Stormpike Quartermaster (12096) - Alliance] (WoW Forever)
@@ -71,11 +84,14 @@ do
 	local knownGoodGossipIDs = {
 		-- Open Quest to Smith or Murgot
 		[30904] = true, -- Upgrade to seasoned units! [Alliance]
-		[97833] = true, -- Upgrade to seasoned units! [Alliance] (WoW Forever)
+		[97833] = true, -- Upgrade to seasoned units! [Alliance] (WoW Forever / Classic Era)
+		[90270] = true, -- Upgrade to seasoned units! [Alliance] (WotLK classic)
 		[30905] = true, -- Upgrade to veteran units! [Alliance]
 		[30906] = true, -- Upgrade to champion units! [Alliance]
 		[35736] = true, -- Upgrade to seasoned units! [Horde]
+		[97512] = true, -- Upgrade to seasoned units! [Horde] (classic era)
 		[35737] = true, -- Upgrade to veteran units! [Horde]
+		[97511] = true, -- Upgrade to veteran units! [Horde] (classic era)
 		[35738] = true, -- Upgrade to champion units! [Horde]
 
 		[32605] = true, -- With pleasure. These things stink! [Stormpike Stable Master (13617) - Alliance]
@@ -95,49 +111,59 @@ do
 		[97708] = true, -- Give me the beacon, Slidore! Also, you still stink! [Wing Commander Slidore (13438) - Alliance] (WoW Forever)
 	}
 
-	local knownBadQuestIDs = {
+	local knownBadAvailableQuestIDs = {
 		[7027] = true, -- Empty Stables [Stormpike Stable Master (13617) - Alliance]
 		[7001] = true, -- Empty Stables [Frostwolf Stable Master (13616) - Horde]
-	}
-	local knownGoodActiveQuestIDs = {
+
 		[5892] = true, -- Irondeep Supplies [Stormpike Quartermaster (12096) - Alliance]
+		[57310] = true, -- Irondeep Supplies [Stormpike Quartermaster (12096) - Alliance] (Korrak)
 		[6982] = true, -- Coldtooth Supplies [Stormpike Quartermaster (12096) - Alliance]
+		[57311] = true, -- Coldtooth Supplies [Stormpike Quartermaster (12096) - Alliance] (Korrak)
+
 		[6985] = true, -- Irondeep Supplies [Frostwolf Quartermaster (12097) - Horde]
 		[5893] = true, -- Coldtooth Supplies [Frostwolf Quartermaster (12097) - Horde]
+
+		[57305] = true, -- Armor Scraps [Murgot Deepforge (13257) - Alliance] (Korrak)
+
+		[57303] = true, -- The Quartermaster [Mountaineer Boombellow (13797) - Alliance] (Korrak)
+
+		[57302] = true, -- Alterac Valley Graveyards [Sergeant Durgen Stormpike (159811) - Alliance] (Korrak)
+		[57304] = true, -- Capture a Mine [Sergeant Durgen Stormpike (159811) - Alliance] (Korrak)
+		[57307] = true, -- Towers and Bunkers [Sergeant Durgen Stormpike (159811) - Alliance] (Korrak)
 	}
 	local knownGoodAvailableQuestIDs = { -- [questID] = {itemID, requiredCount}
 		-- Armor Scraps (17422)
 		[6781] = {17422, 20}, -- More Armor Scraps [Alliance]
 		[6741] = {17422, 20}, -- More Booty! [Horde]
-		[57318] = {17422, 20}, -- More Booty! [Horde, specific to Korrak's Revenge]
-		[57306] = {17422, 20}, -- More Armor Scraps [Alliance, specific to Korrak's Revenge]
+		[57318] = {17422, 20}, -- More Booty! [Horde] (Korrak)
+		[57306] = {17422, 20}, -- More Armor Scraps [Alliance] (Korrak)
 
-		-- Stormpike Soldier's Blood (17306) [Horde, Primalist Thurloga]
+		-- Stormpike Soldier's Blood (17306) [Primalist Thurloga - Horde]
 		[7385] = {17306, 5}, -- A Gallon of Blood [Horde]
 		[6801] = {17306, 1}, -- Lokholar the Ice Lord [Horde]
 
-		-- Storm Crystal (17423) [Alliance, Archdruid Renferal]
+		-- Storm Crystal (17423) [Archdruid Renferal - Alliance]
 		[7386] = {17423, 5}, -- Crystal Cluster [Alliance]
 		[6881] = {17423, 1}, -- Ivus the Forest Lord [Alliance]
 
-		-- Frost Wolf Hide (17643) [Alliance, Stormpike Ram Rider Commander]
-		[7026] = {17643, 1}, -- Stormpike Ram Rider Commander [Alliance, only in Korrak's Revenge on retail]
+		-- Frost Wolf Hide (17643) [Stormpike Ram Rider Commander - Alliance]
+		[7026] = {17643, 1}, -- Stormpike Ram Rider Commander [Alliance] (Korrak / WoW Forever)
 
-		-- Alterac Ram Hide (17642) [Horde, Frostwolf Wolf Rider Commander]
-		[7002] = {17642, 1}, -- Ram Hide Harnesses [Horde, Frostwolf Wolf Rider Commander, only in Korrak's Revenge on retail]
+		-- Alterac Ram Hide (17642) [Frostwolf Wolf Rider Commander - Horde]
+		[7002] = {17642, 1}, -- Ram Hide Harnesses [Horde] (Korrak / WoW Forever)
 	}
 
 	local function ReportUnknown(msg, id, name)
 		local faction = UnitFactionGroup("player")
-		if UnitIsMercenary("player") then
+		if UnitIsMercenary and UnitIsMercenary("player") then
 			if faction == "Horde" then
 				faction = "Alliance (Mercenary)"
 			elseif faction == "Alliance" then
 				faction = "Horde (Mercenary)"
 			end
 		end
-		print("|cFF33FF99Capping|r: ".. msg ..", TELL THE DEVS!", id, name, faction)
-		geterrorhandler()("|cFF33FF99Capping|r: ".. msg ..", TELL THE DEVS! ".. tostring(id) ..", ".. tostring(name) ..", ".. tostring(faction))
+		print("|cFF33FF99Capping|r: ".. msg ..", TELL THE DEVS!", id, name, faction, flavor)
+		geterrorhandler()("|cFF33FF99Capping|r: ".. msg ..", TELL THE DEVS! ".. tostring(id) ..", ".. tostring(name) ..", ".. tostring(faction) ..", ".. flavor)
 		BasicMessageDialog.Text:SetText("Capping needs help, see chat for details")
 		BasicMessageDialog:Show()
 	end
@@ -151,12 +177,9 @@ do
 			for i = 1, #tbl do
 				local questTable = tbl[i]
 				local questID = questTable.questID
-				if knownGoodActiveQuestIDs[questID] then
-					if not selectedActiveQuestID and IsQuestComplete(questID) then
-						selectedActiveQuestID = questID
-					end
-				elseif not knownBadQuestIDs[questID] and not knownGoodAvailableQuestIDs[questID] then
-					ReportUnknown("NEW ACTIVE QUEST", questID, questTable.title)
+				if IsQuestComplete(questID) then
+					selectedActiveQuestID = questID
+					break
 				end
 			end
 		end
@@ -174,7 +197,7 @@ do
 						selectedAvailableQuestID = questID
 						selectedAvailableQuestCount = requiredCount
 					end
-				elseif not knownBadQuestIDs[questID] and not knownGoodActiveQuestIDs[questID] then
+				elseif not knownBadAvailableQuestIDs[questID] then
 					ReportUnknown("NEW AVAILABLE QUEST", questID, questTable.title)
 				end
 			end
@@ -182,10 +205,10 @@ do
 
 		local selectedGossipID
 		local gossipOptions = GetGossipOptions()
-		if gossipOptions[1] then
-			for i = 1, #gossipOptions do
-				local gossipTable = gossipOptions[i]
-				local gossipOptionID = gossipTable.gossipOptionID
+		for i = 1, #gossipOptions do
+			local gossipTable = gossipOptions[i]
+			local gossipOptionID = gossipTable.gossipOptionID
+			if gossipOptionID then
 				if knownGoodGossipIDs[gossipOptionID] then
 					if not selectedGossipID then
 						selectedGossipID = gossipOptionID
@@ -197,11 +220,11 @@ do
 		end
 
 		if selectedGossipID then
-			self:SelectGossipID(selectedGossipID)
+			SelectGossipOption(selectedGossipID)
 		elseif selectedAvailableQuestID then
-			self:SelectGossipAvailableQuestID(selectedAvailableQuestID)
+			SelectGossipAvailableQuest(selectedAvailableQuestID)
 		elseif selectedActiveQuestID then
-			self:SelectGossipActiveQuestID(selectedActiveQuestID)
+			SelectGossipActiveQuest(selectedActiveQuestID)
 		end
 	end
 end
@@ -226,49 +249,64 @@ do
 end
 
 do
-	local GetNumQuestRewards, GetQuestReward = GetNumQuestRewards, GetQuestReward
+	local GetNumQuestRewards, GetNumQuestChoices, GetQuestReward = GetNumQuestRewards, GetNumQuestChoices, GetQuestReward
 	function mod:QUEST_COMPLETE()
 		if not cap.db.profile.autoTurnIn then return end
-		if GetNumQuestRewards() == 0 then
+		if GetNumQuestRewards() == 0 and GetNumQuestChoices() == 0 then
 			GetQuestReward(0)
 		end
 	end
 end
 
-local NewTicker = C_Timer.NewTicker
-local hereFromTheStart, hasData = true, true
-local stopTimer = nil
---local function allow() hereFromTheStart = false end
-local function stop() hereFromTheStart = true stopTimer = nil end
---local GetScoreInfo = C_PvP.GetScoreInfo
-local SendAddonMessage = C_ChatInfo.SendAddonMessage
---local function AVSyncRequest()
---	for i = 1, 80 do
---		local scoreTbl = GetScoreInfo(i)
---		if scoreTbl and scoreTbl.damageDone and scoreTbl.damageDone ~= 0 then
---			hereFromTheStart = true
---			hasData = false
---			mod:Timer(0.5, allow)
---			stopTimer = NewTicker(3, stop, 1)
---			SendAddonMessage("Capping", "tr", "INSTANCE_CHAT")
---			return
---		end
---	end
---
---	hereFromTheStart = true
---	hasData = true
---end
+local avCapTime = isRetail and 242 or (isForever or isVanilla) and 300 or 245
+local StartClassicSync, StopClassicSync
+if isClassic then
+	local SendAddonMessage = C_ChatInfo.SendAddonMessage
+	local RequestBattlefieldScoreData = RequestBattlefieldScoreData
+	local hereFromTheStart, hasData = true, true
+	local timer, stopTimer, scoreTimer, syncTimer, allowTimer = nil, nil, nil, nil, nil
+	local function allow()
+		allowTimer = nil
+		hereFromTheStart = false
+	end
+	local function stop()
+		stopTimer = nil
+		hereFromTheStart = true
+	end
+	local function OnScoreRequestTimer()
+		scoreTimer = nil
+		RequestBattlefieldScoreData()
+	end
+	local function AVSyncRequest()
+		syncTimer = nil
+		for i = 1, 80 do
+			local _, _, _, _, _, _, _, _, _, _, damageDone = GetBattlefieldScore(i)
+			if damageDone and damageDone ~= 0 then
+				hereFromTheStart = true
+				hasData = false
+				mod:CancelTimer(allowTimer)
+				mod:CancelTimer(stopTimer)
+				allowTimer = mod:Timer(0.5, allow)
+				stopTimer = mod:Timer(3, stop)
+				SendAddonMessage("Capping", "tr", "INSTANCE_CHAT")
+				return
+			end
+		end
 
-do
-	local timer = nil
+		hereFromTheStart = true
+		hasData = true
+	end
+
 	local function SendAVTimers()
 		timer = nil
 		if IsInGroup(2) then -- We've not just ragequit
 			local str = ""
-			for bar in next, CappingFrame.bars do
+			for bar in next, cap.bars do
 				local poiId = bar:Get("capping:poiid")
 				if poiId then
-					str = string.format("%s%d-%d~", str, poiId, math.floor(bar:GetRemainingTime()))
+					local timeLeft = bar:GetRemainingTime()
+					local remaining = math.floor(timeLeft)
+					str = string.format("%s%d-%d~", str, poiId, remaining)
 				end
 			end
 
@@ -278,122 +316,101 @@ do
 		end
 	end
 
-	do
-		local function Unwrap(self, ...)
-			local inProgressDataTbl = {}
-			for i = 1, select("#", ...) do
-				local arg = select(i, ...)
-				local id, remaining = strsplit("-", arg)
-				if id and remaining then
-					local widget, barTime = tonumber(id), tonumber(remaining)
-					if widget and barTime and barTime > 5 and barTime < (isRetail and 245 or 303) then
-						inProgressDataTbl[widget] = barTime
-					end
-				end
-			end
-
-			if next(inProgressDataTbl) then
-				self:RestoreFlagCaptures(inProgressDataTbl, isRetail and 242 or 300)
-			end
-		end
-
-		local me = UnitName("player")
-		local Ambiguate = Ambiguate
-		function mod:CHAT_MSG_ADDON(prefix, msg, channel, sender)
-			if prefix == "Capping" and channel == "INSTANCE_CHAT" then
-				sender = Ambiguate(sender, "none")
-				if msg == "tr" and sender ~= me then -- timer request
-					if hasData then -- Joined a late game, don't send data
-						if timer then timer:Cancel() end
-						timer = NewTicker(1, SendAVTimers, 1)
-					elseif stopTimer then
-						stopTimer:Cancel()
-						stopTimer = NewTicker(3, stop, 1)
-					end
-				elseif not hereFromTheStart and sender ~= me and msg:find("~", nil, true) then
-					hereFromTheStart = true
-					hasData = true
-					Unwrap(self, strsplit("~", msg))
+	local function Unwrap(self, ...)
+		local inProgressDataTbl = {}
+		for i = 1, select("#", ...) do
+			local arg = select(i, ...)
+			local id, remaining = strsplit("-", arg)
+			if id and remaining then
+				local poiID, barTime = tonumber(id), tonumber(remaining)
+				if poiID and barTime and poiID > 0 and not (poiID <= 0) and barTime > 5 and barTime < avCapTime + 3 and not (barTime <= 5) then
+					inProgressDataTbl[poiID] = barTime
 				end
 			end
 		end
+
+		if next(inProgressDataTbl) then
+			self:RestoreFlagCaptures(inProgressDataTbl, avCapTime)
+		end
+	end
+
+	local me = UnitName("player")
+	local Ambiguate = Ambiguate
+	function mod:CHAT_MSG_ADDON(prefix, msg, channel, sender)
+		if prefix == "Capping" and channel == "INSTANCE_CHAT" then
+			sender = Ambiguate(sender, "none")
+			if msg == "tr" and sender ~= me then -- timer request
+				if hasData then -- Joined a late game, don't send data
+					self:CancelTimer(timer)
+					timer = self:Timer(1, SendAVTimers)
+				elseif stopTimer then
+					self:CancelTimer(stopTimer)
+					stopTimer = self:Timer(3, stop)
+				end
+			elseif not hereFromTheStart and sender ~= me and msg:find("~", nil, true) then
+				hereFromTheStart = true
+				hasData = true
+				stopTimer = self:CancelTimer(stopTimer)
+				Unwrap(self, strsplit("~", msg))
+			end
+		end
+	end
+
+	function StartClassicSync(self)
+		hereFromTheStart, hasData = true, false
+		self:RegisterEvent("CHAT_MSG_ADDON")
+		RequestBattlefieldScoreData()
+		scoreTimer = self:Timer(1, OnScoreRequestTimer)
+		syncTimer = self:Timer(2, AVSyncRequest)
+	end
+
+	function StopClassicSync(self)
+		timer = self:CancelTimer(timer)
+		stopTimer = self:CancelTimer(stopTimer)
+		scoreTimer = self:CancelTimer(scoreTimer)
+		syncTimer = self:CancelTimer(syncTimer)
+		allowTimer = self:CancelTimer(allowTimer)
+		self:UnregisterEvent("CHAT_MSG_ADDON")
 	end
 end
 
 do
-	--local RequestBattlefieldScoreData = RequestBattlefieldScoreData
-	local poiEnglishNames = {
+	local avConflictPOIs = {
 		-- Alterac Valley (map 30) - Alliance Bunkers
-		[1353] = "Dun Baldar North Bunker", -- Alliance conflict
-		[1354] = "Dun Baldar North Bunker", -- Horde conflict
-		[1356] = "Dun Baldar South Bunker", -- Alliance conflict
-		[1357] = "Dun Baldar South Bunker", -- Horde conflict
-		[1381] = "Icewing Bunker", -- Alliance conflict
-		[1382] = "Icewing Bunker", -- Horde conflict
-		[1390] = "Stonehearth Bunker", -- Alliance conflict
-		[1391] = "Stonehearth Bunker", -- Horde conflict
+		[1353] = {"colorAlliance", "Dun Baldar North Bunker"},
+		[1354] = {"colorHorde", "Dun Baldar North Bunker"},
+		[1356] = {"colorAlliance", "Dun Baldar South Bunker"},
+		[1357] = {"colorHorde", "Dun Baldar South Bunker"},
+		[1381] = {"colorAlliance", "Icewing Bunker"},
+		[1382] = {"colorHorde", "Icewing Bunker"},
+		[1390] = {"colorAlliance", "Stonehearth Bunker"},
+		[1391] = {"colorHorde", "Stonehearth Bunker"},
 
 		-- Alterac Valley (map 30) - Horde Towers
-		[1378] = "Iceblood Tower", -- Horde conflict
-		[1379] = "Iceblood Tower", -- Alliance conflict
-		[1406] = "Tower Point", -- Horde conflict
-		[1407] = "Tower Point", -- Alliance conflict
-		[1529] = "West Frostwolf Tower", -- Horde conflict
-		[1530] = "West Frostwolf Tower", -- Alliance conflict
-		[1363] = "East Frostwolf Tower", -- Alliance conflict
-		[1364] = "East Frostwolf Tower", -- Horde conflict
+		[1378] = {"colorHorde", "Iceblood Tower"},
+		[1379] = {"colorAlliance", "Iceblood Tower"},
+		[1406] = {"colorHorde", "Tower Point"},
+		[1407] = {"colorAlliance", "Tower Point"},
+		[1529] = {"colorHorde", "West Frostwolf Tower"},
+		[1530] = {"colorAlliance", "West Frostwolf Tower"},
+		[1363] = {"colorAlliance", "East Frostwolf Tower"},
+		[1364] = {"colorHorde", "East Frostwolf Tower"},
 
 		-- Alterac Valley (map 30) - Graveyards
-		[1396] = "Stormpike Aid Station", -- Alliance conflict
-		[1397] = "Stormpike Aid Station", -- Horde conflict
-		[1399] = "Stormpike Graveyard", -- Alliance conflict
-		[1400] = "Stormpike Graveyard", -- Horde conflict
-		[1393] = "Stonehearth Graveyard", -- Alliance conflict
-		[1394] = "Stonehearth Graveyard", -- Horde conflict
-		[1387] = "Snowfall Graveyard", -- Horde conflict
-		[1388] = "Snowfall Graveyard", -- Alliance conflict
-		[1375] = "Iceblood Graveyard", -- Alliance conflict
-		[1376] = "Iceblood Graveyard", -- Horde conflict
-		[1369] = "Frostwolf Graveyard", -- Alliance conflict
-		[1370] = "Frostwolf Graveyard", -- Horde conflict
-		[1372] = "Frostwolf Relief Hut", -- Horde conflict
-		[1373] = "Frostwolf Relief Hut", -- Alliance conflict
-
-		-- Korrak's Revenge (map 2197) - Alliance Bunkers
-		[6423] = "Dun Baldar North Bunker", -- Alliance conflict
-		[6424] = "Dun Baldar North Bunker", -- Horde conflict
-		[6426] = "Dun Baldar South Bunker", -- Alliance conflict
-		[6427] = "Dun Baldar South Bunker", -- Horde conflict
-		[6446] = "Icewing Bunker", -- Alliance conflict
-		[6447] = "Icewing Bunker", -- Horde conflict
-		[6454] = "Stonehearth Bunker", -- Alliance conflict
-		[6455] = "Stonehearth Bunker", -- Horde conflict
-
-		-- Korrak's Revenge (map 2197) - Horde Towers
-		[6443] = "Iceblood Tower", -- Horde conflict
-		[6444] = "Iceblood Tower", -- Alliance conflict
-		[6466] = "Tower Point", -- Horde conflict
-		[6467] = "Tower Point", -- Alliance conflict
-		[6470] = "West Frostwolf Tower", -- Horde conflict
-		[6471] = "West Frostwolf Tower", -- Alliance conflict
-		[6431] = "East Frostwolf Tower", -- Alliance conflict
-		[6432] = "East Frostwolf Tower", -- Horde conflict
-
-		-- Korrak's Revenge (map 2197) - Graveyards
-		[6460] = "Stormpike Aid Station", -- Alliance conflict
-		[6461] = "Stormpike Aid Station", -- Horde conflict
-		[6463] = "Stormpike Graveyard", -- Alliance conflict
-		[6464] = "Stormpike Graveyard", -- Horde conflict
-		[6457] = "Stonehearth Graveyard", -- Alliance conflict
-		[6458] = "Stonehearth Graveyard", -- Horde conflict
-		[6451] = "Snowfall Graveyard", -- Horde conflict
-		[6452] = "Snowfall Graveyard", -- Alliance conflict
-		[6440] = "Iceblood Graveyard", -- Alliance conflict
-		[6441] = "Iceblood Graveyard", -- Horde conflict
-		[6434] = "Frostwolf Graveyard", -- Alliance conflict
-		[6435] = "Frostwolf Graveyard", -- Horde conflict
-		[6437] = "Frostwolf Relief Hut", -- Horde conflict
-		[6438] = "Frostwolf Relief Hut", -- Alliance conflict
+		[1396] = {"colorAlliance", "Stormpike Aid Station"},
+		[1397] = {"colorHorde", "Stormpike Aid Station"},
+		[1399] = {"colorAlliance", "Stormpike Graveyard"},
+		[1400] = {"colorHorde", "Stormpike Graveyard"},
+		[1393] = {"colorAlliance", "Stonehearth Graveyard"},
+		[1394] = {"colorHorde", "Stonehearth Graveyard"},
+		[1387] = {"colorHorde", "Snowfall Graveyard"},
+		[1388] = {"colorAlliance", "Snowfall Graveyard"},
+		[1375] = {"colorAlliance", "Iceblood Graveyard"},
+		[1376] = {"colorHorde", "Iceblood Graveyard"},
+		[1369] = {"colorAlliance", "Frostwolf Graveyard"},
+		[1370] = {"colorHorde", "Frostwolf Graveyard"},
+		[1372] = {"colorHorde", "Frostwolf Relief Hut"},
+		[1373] = {"colorAlliance", "Frostwolf Relief Hut"},
 	}
 	local StartBossBuffTracker, StopBossBuffTracker
 	if isForever then
@@ -427,7 +444,7 @@ do
 
 		local function GetRemainingStacks()
 			local curMapID = GetBestMapForUnit("player")
-			if not curMapID then return 4 end
+			if not curMapID then return nil end
 			local destroyed = 0
 			local pois = GetAreaPOIForMap(curMapID)
 			for i = 1, #pois do
@@ -438,13 +455,14 @@ do
 			return destroyed < 4 and (4 - destroyed) or 0
 		end
 
-		local function UpdateBuffStacks()
+		local function AREA_POIS_UPDATED()
 			local bar = mod:GetBarByData("capping:avbuff", true)
 			if not bar then
 				buffMod:UnregisterEvent("AREA_POIS_UPDATED")
 				return
 			end
 			local stacks = GetRemainingStacks()
+			if not stacks then return end
 			if stacks == 0 then
 				currentStacks = 0
 				mod:StopBarByData("capping:avbuff", true)
@@ -460,13 +478,13 @@ do
 			end
 		end
 
-		local function CheckMatchState()
+		local function PVP_MATCH_STATE_CHANGED()
 			local state = GetActiveMatchState()
 			if state == 3 then -- Enum.PvPMatchState.Engaged
 				if not buffStarted then
 					buffStarted = true
 					local remaining = 1200 - GetActiveMatchDuration()
-					local stacks = GetRemainingStacks()
+					local stacks = GetRemainingStacks() or 4
 					currentStacks = stacks
 					if remaining > 0 and stacks > 0 then
 						local label = format(L.npcBuffs, stacks)
@@ -476,7 +494,7 @@ do
 							local englishLabel = format("NPC Buffs x%d", stacks)
 							bar:Set("capping:englishname", englishLabel)
 						end
-						buffMod:RegisterEvent("AREA_POIS_UPDATED", UpdateBuffStacks)
+						buffMod:RegisterEvent("AREA_POIS_UPDATED", AREA_POIS_UPDATED)
 					end
 				end
 			elseif state == 0 or state >= 4 then -- 0 = Inactive, 4 = PostRound, 5 = Complete
@@ -497,8 +515,8 @@ do
 				buffColor = "colorHorde"
 				buffIcon = GetSpellTexture(1334175) -- Might of the Horde
 			end
-			buffMod:RegisterEvent("PVP_MATCH_STATE_CHANGED", CheckMatchState)
-			CheckMatchState()
+			buffMod:RegisterEvent("PVP_MATCH_STATE_CHANGED", PVP_MATCH_STATE_CHANGED)
+			PVP_MATCH_STATE_CHANGED()
 		end
 
 		function StopBossBuffTracker()
@@ -512,42 +530,103 @@ do
 		end
 	end
 
+	local korrakConfig = isRetail and {
+		conflictPOIs = {
+			-- Alliance Bunkers (map 2197)
+			[6423] = {"colorAlliance", "Dun Baldar North Bunker"},
+			[6424] = {"colorHorde", "Dun Baldar North Bunker"},
+			[6426] = {"colorAlliance", "Dun Baldar South Bunker"},
+			[6427] = {"colorHorde", "Dun Baldar South Bunker"},
+			[6446] = {"colorAlliance", "Icewing Bunker"},
+			[6447] = {"colorHorde", "Icewing Bunker"},
+			[6454] = {"colorAlliance", "Stonehearth Bunker"},
+			[6455] = {"colorHorde", "Stonehearth Bunker"},
+			-- Horde Towers (map 2197)
+			[6443] = {"colorHorde", "Iceblood Tower"},
+			[6444] = {"colorAlliance", "Iceblood Tower"},
+			[6466] = {"colorHorde", "Tower Point"},
+			[6467] = {"colorAlliance", "Tower Point"},
+			[6470] = {"colorHorde", "West Frostwolf Tower"},
+			[6471] = {"colorAlliance", "West Frostwolf Tower"},
+			[6431] = {"colorAlliance", "East Frostwolf Tower"},
+			[6432] = {"colorHorde", "East Frostwolf Tower"},
+			-- Graveyards (map 2197)
+			[6460] = {"colorAlliance", "Stormpike Aid Station"},
+			[6461] = {"colorHorde", "Stormpike Aid Station"},
+			[6463] = {"colorAlliance", "Stormpike Graveyard"},
+			[6464] = {"colorHorde", "Stormpike Graveyard"},
+			[6457] = {"colorAlliance", "Stonehearth Graveyard"},
+			[6458] = {"colorHorde", "Stonehearth Graveyard"},
+			[6451] = {"colorHorde", "Snowfall Graveyard"},
+			[6452] = {"colorAlliance", "Snowfall Graveyard"},
+			[6440] = {"colorAlliance", "Iceblood Graveyard"},
+			[6441] = {"colorHorde", "Iceblood Graveyard"},
+			[6434] = {"colorAlliance", "Frostwolf Graveyard"},
+			[6435] = {"colorHorde", "Frostwolf Graveyard"},
+			[6437] = {"colorHorde", "Frostwolf Relief Hut"},
+			[6438] = {"colorAlliance", "Frostwolf Relief Hut"},
+		},
+		statusPOIs = {
+			[6402] = "colorAlliance", -- Irondeep Mine
+			[6448] = "colorHorde", -- Irondeep Mine
+			[6428] = "colorAlliance", -- Coldtooth Mine
+			[6405] = "colorHorde", -- Coldtooth Mine
+		},
+		brawl = {
+			baseCaptureTimeSeconds = 241,
+		},
+	} or nil
+	local avConfig = {
+		conflictPOIs = avConflictPOIs,
+		statusPOIs = {
+			[1099] = "colorAlliance", -- Irondeep Mine
+			[1383] = "colorHorde", -- Irondeep Mine
+			[1358] = "colorAlliance", -- Coldtooth Mine
+			[1102] = "colorHorde", -- Coldtooth Mine
+		},
+		normal = {
+			baseCaptureTimeSeconds = avCapTime, -- 300 on Forever & Vanilla, 245 on TBC-Mists, 242 on Retail
+		},
+	}
+
 	function mod:EnterZone(id)
 		if id == 2197 then
-			self:StartFlagCaptures(241, nil, poiEnglishNames) -- Korrak's Revenge (WoW 15th)
+			self:StartZone(korrakConfig) -- Korrak's Revenge (WoW 15th)
 		else
-			self:StartFlagCaptures(isRetail and 242 or 300, nil, poiEnglishNames) -- 300 on Forever
-			if isForever and id == 30 then
+			self:StartZone(avConfig)
+			if isForever then
 				StartBossBuffTracker()
 			end
 		end
-		--self:SetupHealthCheck("11946", L.hordeBoss, "Horde Boss", 236452, "colorAlliance") -- Interface/Icons/Achievement_Character_Orc_Male
-		--self:SetupHealthCheck("11948", L.allianceBoss, "Alliance Boss", 236444, "colorHorde") -- Interface/Icons/Achievement_Character_Dwarf_Male
-		--self:SetupHealthCheck("11947", L.galvangar, "Galvangar", 236452, "colorAlliance") -- Interface/Icons/Achievement_Character_Orc_Male
-		--self:SetupHealthCheck("11949", L.balinda, "Balinda", 236447, "colorHorde") -- Interface/Icons/Achievement_Character_Human_Female
-		--self:SetupHealthCheck("13419", L.ivus, "Ivus", 874581, "colorAlliance") -- Interface/Icons/inv_pet_ancientprotector_winter
-		--self:SetupHealthCheck("13256", L.lokholar, "Lokholar", 1373132, "colorHorde") -- Interface/Icons/Inv_infernalmounice.blp
-		--self:RegisterEvent("CHAT_MSG_ADDON")
+		if isClassic then
+			self:SetupHealthCheck("11946", L.hordeBoss, "Horde Boss", isTBC and 134170 or 236452, "colorAlliance") -- Inv_misc_head_orc_01 or Achievement_Character_Orc_Male
+			self:SetupHealthCheck("11948", L.allianceBoss, "Alliance Boss", 236444, "colorHorde") -- Interface/Icons/Achievement_Character_Dwarf_Male
+			self:SetupHealthCheck("11947", L.galvangar, "Galvangar", isTBC and 134170 or 236452, "colorAlliance") -- Inv_misc_head_orc_01 or Achievement_Character_Orc_Male
+			self:SetupHealthCheck("11949", L.balinda, "Balinda", isTBC and 134167 or 236447, "colorHorde") -- inv_misc_head_human_02 or Achievement_Character_Human_Female
+			self:SetupHealthCheck("13419", L.ivus, "Ivus", 132129, "colorAlliance") -- Interface/Icons/ability_druid_forceofnature
+			self:SetupHealthCheck("13256", L.lokholar, "Lokholar", 135861, "colorHorde") -- Interface/Icons/spell_frost_summonwaterelemental
+			StartClassicSync(self)
+		end
 		self:RegisterEvent("GOSSIP_SHOW")
 		self:RegisterEvent("QUEST_PROGRESS")
 		self:RegisterEvent("QUEST_COMPLETE")
-		--RequestBattlefieldScoreData()
-		--self:Timer(1, function() RequestBattlefieldScoreData() end)
-		--self:Timer(2, AVSyncRequest)
 	end
 
 	function mod:ExitZone()
 		if isForever then
 			StopBossBuffTracker()
+		elseif isClassic then
+			StopClassicSync(self)
+			self:StopHealthCheck()
 		end
 		self:UnregisterEvent("GOSSIP_SHOW")
 		self:UnregisterEvent("QUEST_PROGRESS")
 		self:UnregisterEvent("QUEST_COMPLETE")
-		--self:UnregisterEvent("CHAT_MSG_ADDON")
-		self:StopFlagCaptures()
-		--self:StopHealthCheck()
+		self:StopZone()
 	end
 end
 
 mod:RegisterZone(30)
-mod:RegisterZone(2197) -- Korrak's Revenge (WoW 15th)
+if isRetail then
+	mod:RegisterZone(2197) -- Korrak's Revenge (WoW 15th)
+end
