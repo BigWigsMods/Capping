@@ -52,11 +52,12 @@ do
 				4, -- 3 bases: +4 every 2s
 				50, -- 4 bases: +50 every 2s
 			},
+			baseAssaultFlagCastTimeSeconds = 10,
 			flagCapPointsPerBase = {
 				75, -- 1 base: +75
 				85, -- 2 bases: +85
 				100, -- 3 bases: +100
-				-- 4 bases: unverified
+				200, -- 4 bases: +200
 			},
 		},
 	}
