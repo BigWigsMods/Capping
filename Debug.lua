@@ -47,7 +47,7 @@ local requiredLogs = mod.isRetail and {
 		solo = { widgetID = 2074, verifiedDeltas = { [7] = true, [10] = true, [15] = true } }, -- 4/5 bases unverified
 		rated = true,
 	},
-	[2656] = { solo = true, rated = true }, -- Deephaul Ravine
+	[2656] = { rated = true }, -- Deephaul Ravine
 } or mod.isClassic and {
 	[30] = { normal = true }, -- Alterac Valley
 	[489] = { normal = true }, -- Warsong Gulch
