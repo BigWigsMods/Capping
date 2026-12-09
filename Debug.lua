@@ -27,7 +27,7 @@ local C_EncodingUtil_CompressString = C_EncodingUtil.CompressString
 local C_EncodingUtil_EncodeBase64 = C_EncodingUtil.EncodeBase64
 
 local requiredLogs = mod.isRetail and {
-	[0] = true, -- Log all
+	--[0] = true, -- Log all
 
 	[529] = { brawl = true }, -- Arathi Basin Classic (Brawl)
 	[566] = { brawl = true }, -- Eye of the Storm (Gravity Lapse)
