@@ -50,9 +50,8 @@ local requiredLogs = mod.isRetail and {
 	[2656] = { solo = true, rated = true }, -- Deephaul Ravine
 } or mod.isForever and {
 	[2997] = { -- Darkspear Islands
-		normal = { widgetID = 7467, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [75] = true, [85] = true, [100] = true } }, -- 4 bases & 4-base flag cap unverified
+		normal = { widgetID = 7467, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [50] = true, [75] = true, [85] = true, [100] = true } }, -- 4-base flag cap unverified
 	},
-	[529] = { normal = true }, -- Arathi Basin
 } or { -- Classic
 	[30] = { normal = true }, -- Alterac Valley
 	[489] = { normal = true }, -- Warsong Gulch
@@ -311,25 +310,45 @@ do
 	end
 end
 
-local function CheckRequiredScoreDelta(widgetID, widgetData)
-	if hasRequiredData or not activeLogRule or widgetID ~= activeLogRule.widgetID then return end
-	if not widgetData or not widgetData.leftBarMax or widgetData.leftBarMax == 0 then return end
-	local leftBarValue = widgetData.leftBarValue
-	local rightBarValue = widgetData.rightBarValue
-	if not leftBarValue or not rightBarValue then return end
-	if previousLeftBarValue == nil then
+local function CheckRequiredWidgetData(widgetID, widgetData)
+	if hasRequiredData or not activeLogRule or not widgetData then return end
+	if activeLogRule.widgetID and widgetID == activeLogRule.widgetID then
+		if not widgetData.leftBarMax or widgetData.leftBarMax == 0 then return end
+		local leftBarValue = widgetData.leftBarValue
+		local rightBarValue = widgetData.rightBarValue
+		if not leftBarValue or not rightBarValue then return end
+		if previousLeftBarValue == nil then
+			previousLeftBarValue = leftBarValue
+			previousRightBarValue = rightBarValue
+			return
+		end
+		local leftDelta = leftBarValue - previousLeftBarValue
+		local rightDelta = rightBarValue - previousRightBarValue
 		previousLeftBarValue = leftBarValue
 		previousRightBarValue = rightBarValue
-		return
-	end
-	local leftDelta = leftBarValue - previousLeftBarValue
-	local rightDelta = rightBarValue - previousRightBarValue
-	previousLeftBarValue = leftBarValue
-	previousRightBarValue = rightBarValue
-	local verifiedDeltas = activeLogRule.verifiedDeltas
-	if (leftDelta > 0 and leftBarValue < widgetData.leftBarMax and not verifiedDeltas[leftDelta])
-		or (rightDelta > 0 and rightBarValue < (widgetData.rightBarMax or widgetData.leftBarMax) and not verifiedDeltas[rightDelta]) then
-		hasRequiredData = true
+		local verifiedDeltas = activeLogRule.verifiedDeltas
+		if (leftDelta > 0 and leftBarValue < widgetData.leftBarMax and not verifiedDeltas[leftDelta])
+			or (rightDelta > 0 and rightBarValue < (widgetData.rightBarMax or widgetData.leftBarMax) and not verifiedDeltas[rightDelta]) then
+			hasRequiredData = true
+		end
+	elseif activeLogRule.basesWidgetID and widgetID == activeLogRule.basesWidgetID then
+		local minBases = activeLogRule.minBases
+		if not minBases or widgetData.shownState ~= 1 or not widgetData.leftIcons or not widgetData.rightIcons then return end
+		local leftCapturedBases = 0
+		for index = 1, #widgetData.leftIcons do
+			if widgetData.leftIcons[index].iconState == 2 then
+				leftCapturedBases = leftCapturedBases + 1
+			end
+		end
+		local rightCapturedBases = 0
+		for index = 1, #widgetData.rightIcons do
+			if widgetData.rightIcons[index].iconState == 2 then
+				rightCapturedBases = rightCapturedBases + 1
+			end
+		end
+		if leftCapturedBases >= minBases or rightCapturedBases >= minBases then
+			hasRequiredData = true
+		end
 	end
 end
 
@@ -367,7 +386,7 @@ end
 local function UPDATE_UI_WIDGET(eventName, widgetInfo)
 	if not widgetInfo or not widgetInfo.widgetID or not activeWidgetSetIDs[widgetInfo.widgetSetID] then return end
 	local widgetData = GetWidgetData(widgetInfo.widgetID, widgetInfo.widgetType)
-	CheckRequiredScoreDelta(widgetInfo.widgetID, widgetData)
+	CheckRequiredWidgetData(widgetInfo.widgetID, widgetData)
 	AddEvent(eventName, {
 		widgetSetID = widgetInfo.widgetSetID,
 		widgetID = widgetInfo.widgetID,
@@ -466,6 +485,9 @@ local function UNIT_SPELLCAST_START(eventName)
 	if not spellName or not startTimeMs or not endTimeMs or endTimeMs <= startTimeMs then return end
 	if not desiredCastNames[spellName] and not desiredCastNames[displayName] then
 		return
+	end
+	if not hasRequiredData and activeLogRule and activeLogRule.requireCast then
+		hasRequiredData = true
 	end
 	local castSeconds = math_floor(((endTimeMs - startTimeMs) / 1000) * 10 + 0.5) / 10
 	AddEvent(eventName, {
@@ -570,10 +592,7 @@ local function StartLogging()
 	if activeLogRule and initialWidgets then
 		for index = 1, #initialWidgets do
 			local widget = initialWidgets[index]
-			if widget.widgetID == activeLogRule.widgetID then
-				CheckRequiredScoreDelta(widget.widgetID, widget.data)
-				break
-			end
+			CheckRequiredWidgetData(widget.widgetID, widget.data)
 		end
 	end
 	local initialPOIs = GetMapPOIs(currentMapID)
