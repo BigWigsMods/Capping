@@ -171,7 +171,7 @@ if isClassic then
 		end
 
 		local function IsValidGateHP(hp)
-			return hp and hp >= 0 and hp <= baseGateHealth and not (hp < 0)
+			return hp and hp >= 0 and hp <= baseGateHealth and not (hp < 0 or hp > baseGateHealth)
 		end
 
 		local me = UnitName("player")

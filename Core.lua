@@ -1189,7 +1189,7 @@ do
 				local strid, strhp = strsplit(":", msg)
 				local hp = tonumber(strhp)
 				local tbl = strid and collection[strid]
-				if tbl and hp and hp <= 100 and hp >= 0 and not (hp < 0) then -- Check hp is 0-100 and isn't NaN
+				if tbl and hp and hp <= 100 and hp >= 0 and not (hp < 0 or hp > 100) then -- Check hp is 0-100 and isn't NaN
 					local bar = hpBars[strid]
 					if bar and activeBars[bar] then
 						if hp > 0 and hp < 100 then
@@ -1607,7 +1607,7 @@ do
 
 			local icon, colorid = GetFactionBarStyle(barFaction)
 			local bar = activeMod:GetBarByData("capping:wincondition", true)
-			if bar and not bar.paused == not isPaused and bar:Get("capping:winmode") == mode and bar:Get("capping:winbases") == minBasesNeeded and bar:Get("capping:colorid") == colorid then
+			if bar and (not bar.paused) == (not isPaused) and bar:Get("capping:winmode") == mode and bar:Get("capping:winbases") == minBasesNeeded and bar:Get("capping:colorid") == colorid then
 				if isPaused then
 					if deadline then
 						CancelTimer(winTimer)

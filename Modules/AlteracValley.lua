@@ -323,7 +323,7 @@ if isClassic then
 			local id, remaining = strsplit("-", arg)
 			if id and remaining then
 				local poiID, barTime = tonumber(id), tonumber(remaining)
-				if poiID and barTime and poiID > 0 and not (poiID <= 0) and barTime > 5 and barTime < avCapTime + 3 and not (barTime <= 5) then
+				if poiID and barTime and poiID > 0 and barTime > 5 and barTime < avCapTime + 3 and not (poiID <= 0 or barTime <= 5) then
 					inProgressDataTbl[poiID] = barTime
 				end
 			end
