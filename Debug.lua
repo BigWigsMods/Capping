@@ -34,7 +34,7 @@ local requiredLogs = mod.isRetail and {
 	[761] = { rated = true }, -- The Battle for Gilneas
 	[968] = { -- Eye of the Storm (Rated)
 		solo = { widgetID = 1671, verifiedDeltas = { [3] = true, [6] = true, [10] = true, [20] = true, [100] = true, [125] = true } }, -- 3/4-base flag caps unverified
-		rated = true,
+		rated = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [75] = true, [85] = true }, requireCast = true }, -- 4-base tick, 3/4-base flag caps, and cast time unverified
 	},
 	[1105] = { brawl = true }, -- Deepwind Gorge (Deepwind Dunk)
 	[1681] = { brawl = true }, -- Arathi Basin (Snowy Brawl)

@@ -136,6 +136,19 @@ else
 		},
 		rated = {
 			baseCaptureTimeSeconds = 60,
+			tickIntervalSeconds = 2,
+			pointsPerBasePerTick = { -- Points gained per tick
+				2, -- 1 base: +2 every 2s
+				3, -- 2 bases: +3 every 2s
+				4, -- 3 bases: +4 every 2s
+				12, -- 4 bases: +12 every 2s (unverified)
+			},
+			flagCapPointsPerBase = {
+				[1] = 75, -- 1 base: +75
+				[2] = 85, -- 2 bases: +85
+				-- 3 bases: unverified
+				-- 4 bases: unverified
+			},
 		},
 	}
 
