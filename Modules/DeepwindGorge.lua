@@ -100,7 +100,7 @@ if isRetail then
 				7, -- 1 base: +7 every 2s
 				10, -- 2 bases: +10 every 2s
 				15, -- 3 bases: +15 every 2s
-				50, -- 4 bases: +50 every 2s (unverified)
+				50, -- 4 bases: +50 every 2s
 				65, -- 5 bases: +65 every 2s (unverified)
 			},
 			baseAssaultFlagCastTimeSeconds = 4,

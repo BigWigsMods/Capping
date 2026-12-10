@@ -44,7 +44,7 @@ local requiredLogs = mod.isRetail and {
 	},
 	[2177] = { brawl = true }, -- Arathi Basin (Comp Stomp)
 	[2245] = { -- Deepwind Gorge
-		solo = { widgetID = 2074, verifiedDeltas = { [7] = true, [10] = true, [15] = true } }, -- 4/5 bases unverified
+		solo = { widgetID = 2074, verifiedDeltas = { [7] = true, [10] = true, [15] = true, [50] = true } }, -- 5 bases unverified
 		rated = true,
 	},
 	[2656] = { rated = true }, -- Deephaul Ravine
