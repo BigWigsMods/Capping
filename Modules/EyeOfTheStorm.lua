@@ -130,7 +130,7 @@ else
 			flagCapPointsPerBase = {
 				[1] = 100, -- 1 base: +100
 				[2] = 125, -- 2 bases: +125
-				-- 3 bases: unverified
+				[3] = 150, -- 3 bases: +150
 				-- 4 bases: unverified
 			},
 		},
