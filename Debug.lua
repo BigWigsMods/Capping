@@ -49,7 +49,7 @@ local requiredLogs = mod.isRetail and {
 	},
 	[2656] = { rated = true }, -- Deephaul Ravine
 } or mod.isClassic and {
-	[30] = { normal = true }, -- Alterac Valley
+	[30] = not mod.isVanilla and { normal = true } or nil, -- Alterac Valley
 	[489] = { normal = true }, -- Warsong Gulch
 	[529] = { normal = true }, -- Arathi Basin
 	[566] = { normal = true }, -- Eye of the Storm
