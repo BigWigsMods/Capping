@@ -57,6 +57,13 @@ do
 		},
 		rated = {
 			baseCaptureTimeSeconds = 60,
+			tickIntervalSeconds = 1,
+			pointsPerBasePerTick = {
+				1, -- 1 base: +1 every 1s
+				3, -- 2 bases: +3 every 1s
+				30, -- 3 bases: +30 every 1s (unverified)
+			},
+			baseAssaultFlagCastTimeSeconds = 6,
 		},
 	} or {
 		conflictIcons = conflictIcons,
