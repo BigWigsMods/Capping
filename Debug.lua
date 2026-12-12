@@ -34,20 +34,19 @@ local requiredLogs = mod.isRetail and {
 	[761] = { rated = true }, -- The Battle for Gilneas
 	[968] = { -- Eye of the Storm (Rated)
 		solo = { widgetID = 1671, verifiedDeltas = { [3] = true, [6] = true, [10] = true, [20] = true, [100] = true, [125] = true, [150] = true } }, -- 4-base flag cap unverified
-		rated = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [75] = true, [85] = true }, requireCast = true }, -- 4-base tick, 3/4-base flag caps, and cast time unverified
+		rated = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [75] = true, [85] = true } }, -- 4-base tick and 3/4-base flag caps unverified
 	},
 	[1105] = { brawl = true }, -- Deepwind Gorge (Deepwind Dunk)
 	[1681] = { brawl = true }, -- Arathi Basin (Snowy Brawl)
 	[2107] = { -- Arathi Basin
 		solo = { widgetID = 1671, verifiedDeltas = { [7] = true, [10] = true, [15] = true, [50] = true } }, -- 5 bases unverified
-		rated = true,
+		rated = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true } }, -- 4/5 bases unverified
 	},
 	[2177] = { brawl = true }, -- Arathi Basin (Comp Stomp)
 	[2245] = { -- Deepwind Gorge
 		solo = { widgetID = 2074, verifiedDeltas = { [7] = true, [10] = true, [15] = true, [50] = true } }, -- 5 bases unverified
 		rated = true,
 	},
-	[2656] = { rated = true }, -- Deephaul Ravine
 } or mod.isClassic and {
 	[30] = not mod.isVanilla and { normal = true } or nil, -- Alterac Valley
 	[489] = { normal = true }, -- Warsong Gulch

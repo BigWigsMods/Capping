@@ -407,6 +407,15 @@ do
 			},
 			rated = {
 				baseCaptureTimeSeconds = 60,
+				tickIntervalSeconds = 2,
+				pointsPerBasePerTick = { -- Points gained per tick (divided by tickIntervalSeconds for win condition)
+					2, -- 1 base: +2 every 2s
+					3, -- 2 bases: +3 every 2s
+					4, -- 3 bases: +4 every 2s
+					7, -- 4 bases: +7 every 2s (unverified)
+					60, -- 5 bases: +60 every 2s (unverified)
+				},
+				baseAssaultFlagCastTimeSeconds = 6,
 			},
 		}
 		-- Various retail Arathi Basin brawls

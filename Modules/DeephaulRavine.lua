@@ -33,7 +33,17 @@ local zoneConfig = {
 			200, -- 2 carts: +200 (crystal also +200)
 		},
 	},
-	rated = {},
+	rated = {
+		tickIntervalSeconds = 2,
+		pointsPerBasePerTick = { -- Points gained per tick (carts)
+			3, -- 1 cart: +3 every 2s
+			6, -- 2 carts: +6 every 2s
+		},
+		flagCapPointsPerBase = { -- Crystal/Cart capture +100 (103/106 are +100 batched with a +3/+6 tick)
+			100, -- 1 cart: +100 (crystal also +100)
+			200, -- 2 carts: +200
+		},
+	},
 }
 
 do
