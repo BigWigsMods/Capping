@@ -47,7 +47,7 @@ local requiredLogs = mod.isRetail and {
 	[2177] = { brawl = true }, -- Arathi Basin (Comp Stomp)
 	[2245] = { -- Deepwind Gorge
 		solo = { widgetID = 2074, verifiedDeltas = { [7] = true, [10] = true, [15] = true, [50] = true } }, -- 5 bases unverified
-		rated = true,
+		rated = { widgetID = 2074, verifiedDeltas = { [2] = true, [3] = true, [4] = true } }, -- 4/5 bases unverified
 	},
 } or mod.isClassic and {
 	[30] = not mod.isVanilla and { normal = true } or nil, -- Alterac Valley
