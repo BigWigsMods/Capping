@@ -71,10 +71,12 @@ do
 		[29174] = true, -- Tell me about mines. [Frostwolf Herald (11998) - Horde]
 		[29175] = true, -- Tell me about towers. [Frostwolf Herald (11998) - Horde]
 
+		-- Archdruid / Primalist
 		[30482] = true, -- Have you made contact with Ivus, Archdruid? [Archdruid Renferal (13442) - Alliance]
 		[97513] = true, -- The forest shakes and shudders! The winds howl! Does the Forest Lord approach? [Archdruid Renferal (13442) - Alliance] (WoW Forever)
 		[97514] = true, -- The air is abuzz with energy, Arch Druid. What is the status of the Forest Lord? [Archdruid Renferal (13442) - Alliance] (WoW Forever)
 		[97515] = true, -- Have you made contact with Ivus, Archdruid? [Archdruid Renferal (13442) - Alliance] (WoW Forever)
+		[96825] = true, -- We must be close, Commander. I can feel the elements stirring. [Primalist Thurloga (13236) - Horde] (WoW Forever)
 
 		-- Wing Commanders after rescue
 		[96890] = true, -- Take the base. We'll be sieging it from the ground. [Wing Commander Ichman (13437) - Alliance] (WoW Forever)
@@ -104,6 +106,7 @@ do
 		[96694] = true, -- I got you covered, Vipore. Move out! [Wing Commander Vipore (13439) - Alliance] (WoW Forever)
 		[30614] = true, -- I got your back, Slidore, but to be honest, you do stink. Take a shower, man. [Wing Commander Slidore (13438) - Alliance]
 		[96695] = true, -- I got your back, Slidore, but to be honest, you do stink. Take a shower, man. [Wing Commander Slidore (13438) - Alliance] (WoW Forever)
+		[98098] = true, -- I got your back, Guse. [Wing Commander Guse (13179) - Horde] (WoW Forever)
 
 		-- Wing Commanders after rescue
 		[96891] = true, -- I'm your man, Ich. Give me a beacon! [Wing Commander Ichman (13437) - Alliance] (WoW Forever)
