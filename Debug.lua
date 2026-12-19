@@ -51,7 +51,7 @@ local requiredLogs = mod.isRetail and {
 	},
 } or mod.isClassic and {
 	[30] = not mod.isVanilla and { normal = true } or nil, -- Alterac Valley
-	[489] = { normal = true }, -- Warsong Gulch
+	[489] = not mod.isVanilla and { normal = true } or nil, -- Warsong Gulch
 	[529] = { normal = true }, -- Arathi Basin
 	[566] = { normal = true }, -- Eye of the Storm
 	[628] = { normal = true }, -- Isle of Conquest
