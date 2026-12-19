@@ -2734,7 +2734,6 @@ do
 
 	if not mod.isRetail then
 		local GRAVEYARD_WAVE_INTERVAL = 31.5
-		local isResurrectionTranslated = L.resurrection ~= "Resurrection"
 
 		local GetActiveMatchState = mod.isForever and C_PvP.GetActiveMatchState or nil
 		local GetAreaSpiritHealerTime = GetAreaSpiritHealerTime
@@ -2770,9 +2769,7 @@ do
 			graveyardRepeatTimer = CancelTimer(graveyardRepeatTimer)
 			local bar = activeGraveyardMod:StartBar(L.resurrection, remainingSeconds, 135955, graveyardBarColor, nil, GRAVEYARD_WAVE_INTERVAL) -- Interface/Icons/Spell_Holy_Resurrection
 			bar:Set("capping:graveyard", true)
-			if isResurrectionTranslated then
-				bar:Set("capping:englishname", "Resurrection")
-			end
+			bar:Set("capping:englishname", "Resurrection")
 			graveyardRepeatTimer = NewTimer(remainingSeconds, OnGraveyardTimerDone)
 		end
 
@@ -2869,18 +2866,17 @@ do
 		end
 
 		local function DisableGraveyardTracking()
-			if isGraveyardTracking then
-				isGraveyardTracking = false
-				for i = 1, 10 do
-					raidUnitFrames[i]:UnregisterAllEvents()
-				end
-				if mod.isForever then
-					API.UnregisterEvent(graveyardOwner, "PVP_MATCH_STATE_CHANGED")
-				end
-				API.UnregisterEvent(graveyardOwner, "AREA_SPIRIT_HEALER_IN_RANGE")
-				API.UnregisterEvent(graveyardOwner, "PLAYER_UNGHOST")
-				API.UnregisterEvent(graveyardOwner, "GROUP_ROSTER_UPDATE")
+			if not isGraveyardTracking then return end
+			isGraveyardTracking = false
+			for i = 1, 10 do
+				raidUnitFrames[i]:UnregisterAllEvents()
 			end
+			if mod.isForever then
+				API.UnregisterEvent(graveyardOwner, "PVP_MATCH_STATE_CHANGED")
+			end
+			API.UnregisterEvent(graveyardOwner, "AREA_SPIRIT_HEALER_IN_RANGE")
+			API.UnregisterEvent(graveyardOwner, "PLAYER_UNGHOST")
+			API.UnregisterEvent(graveyardOwner, "GROUP_ROSTER_UPDATE")
 			graveyardRepeatTimer = CancelTimer(graveyardRepeatTimer)
 			lastWaveTime = 0
 			firstResurrectTime = 0
@@ -2895,9 +2891,6 @@ do
 			if not isGraveyardTracking then
 				isGraveyardTracking = true
 				graveyardBarColor = UnitFactionGroup("player") == "Horde" and "colorHorde" or "colorAlliance"
-				lastWaveTime = 0
-				firstResurrectTime = 0
-				waveResurrectCount = 0
 				GROUP_ROSTER_UPDATE()
 				local _, _, _, _, maxPlayers = GetInstanceInfo()
 				graveyardRequiredPlayers = maxPlayers > 15 and 4 or 2
@@ -3134,14 +3127,14 @@ do
 			if faction == playerTeam and friendlyRaidUnit and arenaUnit == friendlyArenaUnit then
 				local isOutOfRange = isUnseen or not UnitIsVisible(arenaUnit) or not UnitIsFriend("player", arenaUnit)
 				carrier.display:SetAlpha(isOutOfRange and 0.5 or 1)
-				local healthPercent = UnitHealthPercent(friendlyRaidUnit, false, ScaleTo100)
+				local healthPercent = UnitHealthPercent(friendlyRaidUnit, true, ScaleTo100)
 				carrier.healthText:SetFormattedText("%.0f%%", healthPercent)
 			elseif isUnseen or not UnitIsVisible(arenaUnit) then
 				carrier.display:SetAlpha(0.5)
 				carrier.healthText:SetText("??%")
 			else
 				carrier.display:SetAlpha(1)
-				local healthPercent = UnitHealthPercent(arenaUnit, false, ScaleTo100)
+				local healthPercent = UnitHealthPercent(arenaUnit, true, ScaleTo100)
 				carrier.healthText:SetFormattedText("%.0f%%", healthPercent)
 			end
 		end
