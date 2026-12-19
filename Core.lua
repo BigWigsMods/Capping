@@ -117,12 +117,15 @@ local defaults = {
 		barOnAlt = "NONE",
 		autoTurnIn = true,
 		graveyardTimer = true,
+		flagCarriers = true,
+		targetFriendlyCarrierKeybind = "",
+		targetEnemyCarrierKeybind = "",
 	},
 }
 frame.defaultProfile = defaults.profile
 
 local barFont, barFontFlags, barTexture = nil, nil, nil
-local RefixPosition, UpdateMover, UpdateProfile, NotifyOptions, ApplyBarLayout, UpdateGraveyardTimerState
+local RefixPosition, UpdateMover, UpdateProfile, NotifyOptions, ApplyBarLayout, UpdateGraveyardTimerState, UpdateFlagCarriersState
 do
 	local bitband, pcall = bit.band, pcall
 	local defaultProfile = defaults.profile
@@ -277,6 +280,12 @@ do
 		end
 	end
 
+	local invalidCarrierKeybinds = {
+		BUTTON1 = true, BUTTON2 = true, ESCAPE = true, UNKNOWN = true,
+		LSHIFT = true, LCTRL = true, LALT = true,
+		RSHIFT = true, RCTRL = true, RALT = true,
+	}
+
 	local function ValidateMainSettings()
 		for k, v in next, db.profile do
 			local defaultType = type(defaultProfile[k])
@@ -390,6 +399,23 @@ do
 				pos[5] = defaultProfile.position[5]
 			end
 		end
+
+		local friendlyKeybind = db.profile.targetFriendlyCarrierKeybind:upper()
+		if friendlyKeybind ~= "" then
+			local baseKey = friendlyKeybind:gsub("SHIFT%-", ""):gsub("CTRL%-", ""):gsub("ALT%-", "")
+			if baseKey == "" or invalidCarrierKeybinds[baseKey] or friendlyKeybind:find("%s") then
+				friendlyKeybind = ""
+			end
+		end
+		db.profile.targetFriendlyCarrierKeybind = friendlyKeybind
+		local enemyKeybind = db.profile.targetEnemyCarrierKeybind:upper()
+		if enemyKeybind ~= "" then
+			local baseKey = enemyKeybind:gsub("SHIFT%-", ""):gsub("CTRL%-", ""):gsub("ALT%-", "")
+			if baseKey == "" or invalidCarrierKeybinds[baseKey] or enemyKeybind:find("%s") or enemyKeybind == friendlyKeybind then
+				enemyKeybind = ""
+			end
+		end
+		db.profile.targetEnemyCarrierKeybind = enemyKeybind
 	end
 
 	local function ValidateMediaSettings()
@@ -612,6 +638,9 @@ do
 
 		if UpdateGraveyardTimerState then
 			UpdateGraveyardTimerState()
+		end
+		if UpdateFlagCarriersState then
+			UpdateFlagCarriersState()
 		end
 
 		frame.UpdateBarClickState()
@@ -2906,6 +2935,531 @@ do
 			activeGraveyardMod = nil
 			graveyardRequiredPlayers = 2
 			graveyardBarColor = nil
+		end
+	end
+
+	do
+		local ClearOverrideBindings = ClearOverrideBindings
+		local GameTooltip = GameTooltip
+		local GameTooltip_SetDefaultAnchor = GameTooltip_SetDefaultAnchor
+		local GetClassColor = C_ClassColor.GetClassColor
+		local InCombatLockdown = InCombatLockdown
+		local RegisterAttributeDriver, UnregisterAttributeDriver = RegisterAttributeDriver, UnregisterAttributeDriver
+		local RegisterUnitWatch, UnregisterUnitWatch = RegisterUnitWatch, UnregisterUnitWatch
+		local SetOverrideBindingClick = SetOverrideBindingClick
+		local UnitCanAttack = UnitCanAttack
+		local UnitClass = UnitClass
+		local UnitExists = UnitExists
+		local UnitFactionGroup = UnitFactionGroup
+		local UnitHealthPercent = UnitHealthPercent
+		local ScaleTo100 = CurveConstants.ScaleTo100
+		local UnitInRaid = UnitInRaid
+		local UnitIsFriend = UnitIsFriend
+		local UnitIsVisible = UnitIsVisible
+		local UnitName = UnitName
+
+		local carrierOwner = {}
+		local activeCarrierConfig = nil
+		local isCarrierTracking = false
+		local isDisplayPositioned = false
+		local isButtonsPositioned = false
+		local playerTeam = "Alliance"
+		local enemyTeam = "Horde"
+		local carrierFactionByUnit = {}
+		local carrierUnitByFaction = {}
+		local friendlyArenaUnit = nil
+		local friendlyRaidUnit = nil
+
+		if not ClickCastFrames then
+			ClickCastFrames = {}
+		end
+
+		local UpdateCarrierHealth, UpdateCarrierUnit
+		local carrierFrames = {}
+		local factionOrder = {"Alliance", "Horde"}
+		for i = 1, 2 do
+			local faction = factionOrder[i]
+			local colorKey = faction == "Alliance" and "colorAlliance" or "colorHorde"
+			local button = CreateFrame("Button", "CappingFlagCarrier" .. faction, UIParent, "SecureUnitButtonTemplate, PingableUnitFrameTemplate")
+			button:SetFrameStrata("HIGH")
+			button:SetSize(180, 22)
+			button:RegisterForClicks("AnyUp")
+			button:SetAttribute("*type1", "target")
+			if not mod.isVanilla then
+				button:SetAttribute("*type2", "focus")
+			end
+			button:Hide()
+			ClickCastFrames[button] = true
+
+			local display = CreateFrame("Frame", nil, UIParent)
+			display:SetFrameStrata("HIGH")
+			display:SetFrameLevel(button:GetFrameLevel() + 2)
+			display:SetSize(180, 22)
+			display:Hide()
+			display:SetScript("OnEnter", function()
+				GameTooltip:SetOwner(display, "ANCHOR_BOTTOM")
+				GameTooltip:SetText(L.carrierOutOfRange, 1, 1, 1)
+				GameTooltip:Show()
+			end)
+			display:SetScript("OnLeave", function()
+				if GameTooltip:IsOwned(display) then
+					GameTooltip:Hide()
+				end
+			end)
+			display:SetScript("OnHide", function()
+				if GameTooltip:IsOwned(display) then
+					GameTooltip:Hide()
+				end
+			end)
+			display:EnableMouse(false)
+			display:SetMouseMotionEnabled(true)
+
+			local highlight = button:CreateTexture(nil, "BACKGROUND")
+			highlight:SetAllPoints()
+			highlight:Hide()
+			button:SetScript("OnEnter", function()
+				local color = db.profile[colorKey]
+				highlight:SetColorTexture(color[1], color[2], color[3], 0.25)
+				highlight:Show()
+				local unit = button:GetAttribute("unit")
+				if unit then
+					GameTooltip_SetDefaultAnchor(GameTooltip, button)
+					if GameTooltip:SetUnit(unit) then
+						GameTooltip:Show()
+					end
+				end
+			end)
+			button:SetScript("OnLeave", function()
+				highlight:Hide()
+				if GameTooltip:IsOwned(button) then
+					GameTooltip:FadeOut()
+				end
+			end)
+			button:SetScript("OnShow", function()
+				display:SetMouseMotionEnabled(false)
+				if GameTooltip:IsOwned(display) then
+					GameTooltip:Hide()
+				end
+				if isCarrierTracking then
+					if faction == playerTeam and friendlyRaidUnit then
+						display:SetAlpha(1)
+					else
+						local unit = carrierUnitByFaction[faction] or button:GetAttribute("unit")
+						if unit and UnitExists(unit) then
+							UpdateCarrierUnit(unit, false)
+						end
+					end
+				end
+			end)
+			button:SetScript("OnHide", function()
+				highlight:Hide()
+				if GameTooltip:IsOwned(button) then
+					GameTooltip:Hide()
+				end
+				display:SetMouseMotionEnabled(true)
+				if isCarrierTracking then
+					local unit = carrierUnitByFaction[faction]
+					if unit and (not UnitIsVisible(unit) or (faction == playerTeam and not UnitIsFriend("player", unit))) then
+						UpdateCarrierHealth(faction, true)
+					end
+				end
+			end)
+
+			local nameText = display:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			nameText:SetWordWrap(false)
+			local healthText = display:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			healthText:SetWordWrap(false)
+
+			carrierFrames[faction] = {
+				button = button,
+				display = display,
+				nameText = nameText,
+				healthText = healthText,
+			}
+		end
+
+		local carrierUnitFrame = CreateFrame("Frame")
+
+		local carrierKeybindButton = CreateFrame("Button", "CappingFlagCarrierKeybind", UIParent, "SecureActionButtonTemplate")
+		carrierKeybindButton:SetSize(1, 1)
+		carrierKeybindButton:Hide()
+		carrierKeybindButton:RegisterForClicks("AnyDown", "AnyUp")
+		carrierKeybindButton:SetAttribute("type", "macro")
+		carrierKeybindButton:SetAttribute("*macrotext1", "/target [@arena1,help][@arena2,help]")
+		carrierKeybindButton:SetAttribute("*macrotext2", "/target [@arena1,harm][@arena2,harm]")
+
+		local function ApplyTextAlignment(carrier, isRightAligned)
+			carrier.nameText:ClearAllPoints()
+			carrier.healthText:ClearAllPoints()
+			if isRightAligned then
+				carrier.nameText:SetPoint("RIGHT", carrier.display, "RIGHT", 0, 0)
+				carrier.nameText:SetJustifyH("RIGHT")
+				carrier.healthText:SetPoint("RIGHT", carrier.nameText, "LEFT", -6, 0)
+				carrier.healthText:SetJustifyH("RIGHT")
+			else
+				carrier.nameText:SetPoint("LEFT", carrier.display, "LEFT", 0, 0)
+				carrier.nameText:SetJustifyH("LEFT")
+				carrier.healthText:SetPoint("LEFT", carrier.nameText, "RIGHT", 6, 0)
+				carrier.healthText:SetJustifyH("LEFT")
+			end
+		end
+
+		local function ClearFactionDisplay(faction)
+			carrierUnitByFaction[faction] = nil
+			local carrier = carrierFrames[faction]
+			carrier.nameText:SetText("")
+			carrier.healthText:SetText("")
+			carrier.display:Hide()
+		end
+
+		local function GetCarrierFaction(unit, isUnseen)
+			if isUnseen and carrierFactionByUnit[unit] then
+				return carrierFactionByUnit[unit]
+			elseif UnitIsFriend("player", unit) then
+				return playerTeam
+			elseif UnitCanAttack("player", unit) then
+				return enemyTeam
+			end
+			local faction = UnitFactionGroup(unit)
+			if faction == "Alliance" or faction == "Horde" then
+				return faction
+			end
+			return carrierFactionByUnit[unit]
+		end
+
+		function UpdateCarrierHealth(faction, isUnseen)
+			local arenaUnit = carrierUnitByFaction[faction]
+			if not arenaUnit then return end
+			local carrier = carrierFrames[faction]
+			if faction == playerTeam and friendlyRaidUnit and arenaUnit == friendlyArenaUnit then
+				local isOutOfRange = isUnseen or not UnitIsVisible(arenaUnit) or not UnitIsFriend("player", arenaUnit)
+				carrier.display:SetAlpha(isOutOfRange and 0.5 or 1)
+				local healthPercent = UnitHealthPercent(friendlyRaidUnit, false, ScaleTo100)
+				carrier.healthText:SetFormattedText("%.0f%%", healthPercent)
+			elseif isUnseen or not UnitIsVisible(arenaUnit) then
+				carrier.display:SetAlpha(0.5)
+				carrier.healthText:SetText("??%")
+			else
+				carrier.display:SetAlpha(1)
+				local healthPercent = UnitHealthPercent(arenaUnit, false, ScaleTo100)
+				carrier.healthText:SetFormattedText("%.0f%%", healthPercent)
+			end
+		end
+
+		local function TryPositionFrames()
+			if not activeCarrierConfig then return false end
+			local widgetFrames = UIWidgetTopCenterContainerFrame and UIWidgetTopCenterContainerFrame.widgetFrames
+			if not widgetFrames then return false end
+			local alliancePoint, allianceRelativeTo, allianceRelativePoint, allianceOffsetX, isAllianceRightAligned
+			local hordePoint, hordeRelativeTo, hordeRelativePoint, hordeOffsetX
+			if activeCarrierConfig.widgetID then
+				local scoreWidget = widgetFrames[activeCarrierConfig.widgetID]
+				if not scoreWidget or not scoreWidget.LeftBar or not scoreWidget.RightBar then
+					return false
+				end
+				alliancePoint, allianceRelativeTo, allianceRelativePoint, allianceOffsetX, isAllianceRightAligned = "RIGHT", scoreWidget.LeftBar, "LEFT", -35, true
+				hordePoint, hordeRelativeTo, hordeRelativePoint, hordeOffsetX = "LEFT", scoreWidget.RightBar, "RIGHT", 35
+			else
+				local allianceWidget = widgetFrames[activeCarrierConfig.allianceWidgetID]
+				local hordeWidget = widgetFrames[activeCarrierConfig.hordeWidgetID]
+				if not allianceWidget or not hordeWidget then
+					return false
+				end
+				local allianceRight = allianceWidget:GetRight()
+				local allianceIconRight = allianceWidget.DynamicIconButton and allianceWidget.DynamicIconButton:GetRight()
+				local allianceOffset = (allianceRight and allianceIconRight) and (allianceIconRight - allianceRight + 4) or 36
+				local hordeRight = hordeWidget:GetRight()
+				local hordeIconRight = hordeWidget.DynamicIconButton and hordeWidget.DynamicIconButton:GetRight()
+				local hordeOffset = (hordeRight and hordeIconRight) and (hordeIconRight - hordeRight + 4) or 36
+				alliancePoint, allianceRelativeTo, allianceRelativePoint, allianceOffsetX, isAllianceRightAligned = "LEFT", allianceWidget, "RIGHT", allianceOffset, false
+				hordePoint, hordeRelativeTo, hordeRelativePoint, hordeOffsetX = "LEFT", hordeWidget, "RIGHT", hordeOffset
+			end
+
+			local allianceCarrier = carrierFrames.Alliance
+			local hordeCarrier = carrierFrames.Horde
+			if not isDisplayPositioned then
+				allianceCarrier.display:ClearAllPoints()
+				allianceCarrier.display:SetPoint(alliancePoint, allianceRelativeTo, allianceRelativePoint, allianceOffsetX, 0)
+				ApplyTextAlignment(allianceCarrier, isAllianceRightAligned)
+				hordeCarrier.display:ClearAllPoints()
+				hordeCarrier.display:SetPoint(hordePoint, hordeRelativeTo, hordeRelativePoint, hordeOffsetX, 0)
+				ApplyTextAlignment(hordeCarrier, false)
+				isDisplayPositioned = true
+			end
+
+			if not InCombatLockdown() then
+				allianceCarrier.button:ClearAllPoints()
+				allianceCarrier.button:SetPoint(alliancePoint, allianceRelativeTo, allianceRelativePoint, allianceOffsetX, 0)
+				hordeCarrier.button:ClearAllPoints()
+				hordeCarrier.button:SetPoint(hordePoint, hordeRelativeTo, hordeRelativePoint, hordeOffsetX, 0)
+				isButtonsPositioned = true
+			end
+			return true
+		end
+
+		local function ApplySecureDrivers()
+			RegisterAttributeDriver(carrierFrames[playerTeam].button, "unit", "[@arena1,help] arena1; [@arena2,help] arena2; nil")
+			RegisterAttributeDriver(carrierFrames[enemyTeam].button, "unit", "[@arena1,harm] arena1; [@arena2,harm] arena2; nil")
+			RegisterUnitWatch(carrierFrames.Alliance.button)
+			RegisterUnitWatch(carrierFrames.Horde.button)
+		end
+
+		local function ApplyCarrierKeybinds()
+			ClearOverrideBindings(carrierKeybindButton)
+			local friendlyKey = db.profile.targetFriendlyCarrierKeybind
+			if friendlyKey ~= "" then
+				SetOverrideBindingClick(carrierKeybindButton, true, friendlyKey, "CappingFlagCarrierKeybind", "LeftButton")
+			end
+			local enemyKey = db.profile.targetEnemyCarrierKeybind
+			if enemyKey ~= "" then
+				SetOverrideBindingClick(carrierKeybindButton, true, enemyKey, "CappingFlagCarrierKeybind", "RightButton")
+			end
+		end
+
+		local function ClearSecureDrivers()
+			ClearOverrideBindings(carrierKeybindButton)
+			for _, carrier in next, carrierFrames do
+				local button = carrier.button
+				UnregisterUnitWatch(button)
+				UnregisterAttributeDriver(button, "unit")
+				button:SetAttribute("unit", nil)
+				button:Hide()
+				button:ClearAllPoints()
+			end
+			isButtonsPositioned = false
+		end
+
+		local function PLAYER_REGEN_ENABLED()
+			API.UnregisterEvent(carrierOwner, "PLAYER_REGEN_ENABLED")
+			if isCarrierTracking then
+				if not isButtonsPositioned then
+					TryPositionFrames()
+				end
+				if isButtonsPositioned then
+					ApplySecureDrivers()
+				end
+				ApplyCarrierKeybinds()
+			else
+				ClearSecureDrivers()
+			end
+		end
+
+		local GROUP_ROSTER_UPDATE
+		local function SetFriendlyCarrier(arenaUnit, raidUnit)
+			local oldArenaUnit = friendlyArenaUnit
+			local oldRaidUnit = friendlyRaidUnit
+			if arenaUnit == oldArenaUnit and raidUnit == oldRaidUnit then return end
+			friendlyArenaUnit = arenaUnit
+			friendlyRaidUnit = raidUnit
+			if (friendlyArenaUnit ~= nil) ~= (oldArenaUnit ~= nil) then
+				if friendlyArenaUnit then
+					API.RegisterEvent(carrierOwner, "GROUP_ROSTER_UPDATE", GROUP_ROSTER_UPDATE)
+				else
+					API.UnregisterEvent(carrierOwner, "GROUP_ROSTER_UPDATE")
+				end
+			end
+			if friendlyRaidUnit ~= oldRaidUnit then
+				if friendlyRaidUnit then
+					carrierUnitFrame:RegisterUnitEvent("UNIT_HEALTH", "arena1", "arena2", friendlyRaidUnit)
+					carrierUnitFrame:RegisterUnitEvent("UNIT_MAXHEALTH", "arena1", "arena2", friendlyRaidUnit)
+				else
+					carrierUnitFrame:RegisterUnitEvent("UNIT_HEALTH", "arena1", "arena2")
+					carrierUnitFrame:RegisterUnitEvent("UNIT_MAXHEALTH", "arena1", "arena2")
+				end
+			end
+		end
+
+		local function ClearCarrierUnit(unit)
+			if unit == friendlyArenaUnit then
+				SetFriendlyCarrier(nil, nil)
+			end
+			local faction = carrierFactionByUnit[unit]
+			carrierFactionByUnit[unit] = nil
+			if faction and carrierUnitByFaction[faction] == unit then
+				ClearFactionDisplay(faction)
+			end
+		end
+
+		function UpdateCarrierUnit(unit, isUnseen)
+			local firstName, secondName = UnitName(unit)
+			if not firstName and not UnitExists(unit) then
+				ClearCarrierUnit(unit)
+				return
+			end
+			local raidIndex = UnitInRaid(unit)
+			local raidUnit = raidIndex and format("raid%d", raidIndex) or nil
+			local faction = raidUnit and playerTeam or GetCarrierFaction(unit, isUnseen)
+			if not faction then return end
+			local oldFaction = carrierFactionByUnit[unit]
+			if oldFaction and oldFaction ~= faction and carrierUnitByFaction[oldFaction] == unit then
+				ClearFactionDisplay(oldFaction)
+			end
+			carrierFactionByUnit[unit] = faction
+			carrierUnitByFaction[faction] = unit
+			if faction == playerTeam then
+				SetFriendlyCarrier(unit, raidUnit or (unit == friendlyArenaUnit and friendlyRaidUnit or nil))
+			elseif unit == friendlyArenaUnit then
+				SetFriendlyCarrier(nil, nil)
+			end
+
+			local displayUnit = faction == playerTeam and friendlyRaidUnit or unit
+			if displayUnit ~= unit then
+				local displayFirstName, displaySecondName = UnitName(displayUnit)
+				if displayFirstName then
+					firstName, secondName = displayFirstName, displaySecondName
+				end
+			end
+
+			local carrier = carrierFrames[faction]
+			if firstName then
+				if mod.isForever and secondName then
+					carrier.nameText:SetFormattedText("%s %s", firstName, secondName)
+				else
+					carrier.nameText:SetText(firstName)
+				end
+			end
+			local _, classFilename = UnitClass(displayUnit)
+			local color = classFilename and GetClassColor(classFilename)
+			if color then
+				carrier.nameText:SetTextColor(color.r, color.g, color.b)
+			else
+				carrier.nameText:SetTextColor(1, 1, 1)
+			end
+			UpdateCarrierHealth(faction, isUnseen)
+			carrier.display:Show()
+		end
+
+		function GROUP_ROSTER_UPDATE()
+			if not friendlyArenaUnit then return end
+			local raidIndex = UnitInRaid(friendlyArenaUnit)
+			local raidUnit = raidIndex and format("raid%d", raidIndex) or nil
+			SetFriendlyCarrier(friendlyArenaUnit, raidUnit)
+			if carrierUnitByFaction[playerTeam] == friendlyArenaUnit then
+				UpdateCarrierHealth(playerTeam, false)
+			end
+		end
+
+		carrierUnitFrame:SetScript("OnEvent", function(_, event, unit)
+			if unit == friendlyRaidUnit then
+				UpdateCarrierHealth(playerTeam, false)
+			elseif event == "UNIT_NAME_UPDATE" then
+				UpdateCarrierUnit(unit)
+			else
+				local faction = carrierFactionByUnit[unit]
+				if faction and carrierUnitByFaction[faction] == unit and (unit ~= friendlyArenaUnit or friendlyRaidUnit) then
+					UpdateCarrierHealth(faction, false)
+				else
+					UpdateCarrierUnit(unit)
+				end
+			end
+		end)
+
+		local function ARENA_OPPONENT_UPDATE(unit, updateReason)
+			if unit ~= "arena1" and unit ~= "arena2" then return end
+			if updateReason == "cleared" then
+				ClearCarrierUnit(unit)
+			elseif updateReason == "unseen" then
+				local faction = carrierFactionByUnit[unit]
+				if faction and carrierUnitByFaction[faction] == unit then
+					UpdateCarrierHealth(faction, true)
+				else
+					UpdateCarrierUnit(unit, true)
+				end
+			else
+				UpdateCarrierUnit(unit, false)
+			end
+		end
+
+		local function UPDATE_UI_WIDGET()
+			if TryPositionFrames() then
+				API.UnregisterEvent(carrierOwner, "UPDATE_UI_WIDGET")
+				if not InCombatLockdown() then
+					ApplySecureDrivers()
+				else
+					API.RegisterEvent(carrierOwner, "PLAYER_REGEN_ENABLED", PLAYER_REGEN_ENABLED)
+				end
+			end
+		end
+
+		local function EnableFlagCarriers()
+			playerTeam = mod.GetPlayerFaction() == "Horde" and "Horde" or "Alliance"
+			enemyTeam = playerTeam == "Alliance" and "Horde" or "Alliance"
+			isCarrierTracking = true
+			isDisplayPositioned = false
+			isButtonsPositioned = false
+			carrierFactionByUnit = {}
+			carrierUnitByFaction = {}
+			friendlyArenaUnit = nil
+			friendlyRaidUnit = nil
+
+			API.RegisterEvent(carrierOwner, "ARENA_OPPONENT_UPDATE", ARENA_OPPONENT_UPDATE)
+			carrierUnitFrame:RegisterUnitEvent("UNIT_HEALTH", "arena1", "arena2")
+			carrierUnitFrame:RegisterUnitEvent("UNIT_MAXHEALTH", "arena1", "arena2")
+			carrierUnitFrame:RegisterUnitEvent("UNIT_NAME_UPDATE", "arena1", "arena2")
+
+			local isPositioned = TryPositionFrames()
+			if not isPositioned then
+				API.RegisterEvent(carrierOwner, "UPDATE_UI_WIDGET", UPDATE_UI_WIDGET)
+			end
+			if not InCombatLockdown() then
+				if isPositioned then
+					ApplySecureDrivers()
+				end
+				ApplyCarrierKeybinds()
+			else
+				API.RegisterEvent(carrierOwner, "PLAYER_REGEN_ENABLED", PLAYER_REGEN_ENABLED)
+			end
+
+			UpdateCarrierUnit("arena1")
+			UpdateCarrierUnit("arena2")
+		end
+
+		local function DisableFlagCarriers()
+			API.UnregisterEvent(carrierOwner, "ARENA_OPPONENT_UPDATE")
+			API.UnregisterEvent(carrierOwner, "GROUP_ROSTER_UPDATE")
+			API.UnregisterEvent(carrierOwner, "UPDATE_UI_WIDGET")
+			carrierUnitFrame:UnregisterAllEvents()
+			carrierFactionByUnit = {}
+			carrierUnitByFaction = {}
+			friendlyArenaUnit = nil
+			friendlyRaidUnit = nil
+			isCarrierTracking = false
+			isDisplayPositioned = false
+			ClearFactionDisplay("Alliance")
+			ClearFactionDisplay("Horde")
+			if not InCombatLockdown() then
+				API.UnregisterEvent(carrierOwner, "PLAYER_REGEN_ENABLED")
+				ClearSecureDrivers()
+			else
+				API.RegisterEvent(carrierOwner, "PLAYER_REGEN_ENABLED", PLAYER_REGEN_ENABLED)
+			end
+		end
+
+		function UpdateFlagCarriersState()
+			if activeCarrierConfig and db.profile.flagCarriers then
+				if not isCarrierTracking then
+					EnableFlagCarriers()
+				elseif not InCombatLockdown() then
+					ApplyCarrierKeybinds()
+				else
+					API.RegisterEvent(carrierOwner, "PLAYER_REGEN_ENABLED", PLAYER_REGEN_ENABLED)
+				end
+			elseif isCarrierTracking then
+				DisableFlagCarriers()
+			end
+		end
+
+		function API:StartFlagCarriers(config)
+			activeCarrierConfig = config
+			UpdateFlagCarriersState()
+		end
+
+		function API:StopFlagCarriers()
+			if not activeCarrierConfig then return end
+			activeCarrierConfig = nil
+			if isCarrierTracking then
+				DisableFlagCarriers()
+			end
 		end
 	end
 

@@ -100,6 +100,13 @@ L.autoTurnIn = "自动上交"
 L.autoTurnInDesc = "在奥特兰克山谷和阿什兰战场等区域自动上交任务物品。"
 --L.graveyardTimer = "Resurrection Timer"
 --L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
+--L.flagCarriers = "Flag Carriers"
+--L.flagCarriersDesc = "Display clickable flag carrier names and health next to the score in capture-the-flag battlegrounds."
+--L.targetFriendlyCarrier = "Target Friendly Flag Carrier"
+--L.targetFriendlyCarrierDesc = "Set a keybind to target your team's flag carrier in capture-the-flag battlegrounds."
+--L.targetEnemyCarrier = "Target Enemy Flag Carrier"
+--L.targetEnemyCarrierDesc = "Set a keybind to target the enemy team's flag carrier in capture-the-flag battlegrounds."
+--L.battlegroundFeatures = "Battleground Features"
 
 --- Profiles
 L.import = "导入"

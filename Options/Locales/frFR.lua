@@ -100,6 +100,13 @@ L.autoTurnIn = "Rendre les quêtes automatiquement"
 L.autoTurnInDesc = "Rend automatiquement les quêtes d'objets dans les zones telles que la Vallée d'Alterac et A'shran."
 --L.graveyardTimer = "Resurrection Timer"
 --L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
+--L.flagCarriers = "Flag Carriers"
+--L.flagCarriersDesc = "Display clickable flag carrier names and health next to the score in capture-the-flag battlegrounds."
+--L.targetFriendlyCarrier = "Target Friendly Flag Carrier"
+--L.targetFriendlyCarrierDesc = "Set a keybind to target your team's flag carrier in capture-the-flag battlegrounds."
+--L.targetEnemyCarrier = "Target Enemy Flag Carrier"
+--L.targetEnemyCarrierDesc = "Set a keybind to target the enemy team's flag carrier in capture-the-flag battlegrounds."
+--L.battlegroundFeatures = "Battleground Features"
 
 --- Profiles
 L.import = "Importer"

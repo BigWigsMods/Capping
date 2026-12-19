@@ -22,6 +22,7 @@ L.flagRespawns = "Flag respawns"
 L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Time Remaining"
 L.resurrection = "Resurrection"
+L.carrierOutOfRange = "Out of range - cannot click"
 
 L.hordeGate = "Horde Gate"
 L.allianceGate = "Alliance Gate"

@@ -22,6 +22,7 @@ L.flagRespawns = "Появление Флагов"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Осталось"
 --L.resurrection = "Resurrection"
+--L.carrierOutOfRange = "Out of range - cannot click"
 
 L.hordeGate = "Врата крепости Орды"
 L.allianceGate = "Врата крепости Альянса"

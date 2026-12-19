@@ -22,6 +22,7 @@ L.flagRespawns = "旗帜即将刷新"
 L.cartsRespawn = "车辆刷新"
 L.timeRemaining = "剩余时间"
 --L.resurrection = "Resurrection"
+--L.carrierOutOfRange = "Out of range - cannot click"
 
 L.hordeGate = "部落大门"
 L.allianceGate = "联盟大门"

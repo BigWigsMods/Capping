@@ -160,6 +160,8 @@ do
 			end
 		end
 
+		local retailCarrierConfig = { widgetID = 2 }
+
 		function mod:EnterZone()
 			assaultIntervalSeconds = self:GetActiveMode() == "solo" and ASSAULT_INTERVAL_SOLO_SECONDS or ASSAULT_INTERVAL_NORMAL_SECONDS
 			StopAssaultTimer()
@@ -189,6 +191,7 @@ do
 			self:RegisterEvent("UPDATE_UI_WIDGET", UPDATE_UI_WIDGET)
 			self:RegisterEvent("CHAT_MSG_BG_SYSTEM_ALLIANCE", CHAT_MSG_BG_SYSTEM_ALLIANCE)
 			self:RegisterEvent("CHAT_MSG_BG_SYSTEM_HORDE", CHAT_MSG_BG_SYSTEM_HORDE)
+			self:StartFlagCarriers(retailCarrierConfig)
 		end
 
 		function mod:ExitZone()
@@ -199,6 +202,7 @@ do
 			self:UnregisterEvent("UPDATE_UI_WIDGET")
 			self:UnregisterEvent("CHAT_MSG_BG_SYSTEM_ALLIANCE")
 			self:UnregisterEvent("CHAT_MSG_BG_SYSTEM_HORDE")
+			self:StopFlagCarriers()
 		end
 	else -- Classic & WoW Forever (separate IconAndText widgets per faction instead of Retail's DoubleStatusBar)
 		local prevMinutes = nil
@@ -264,6 +268,7 @@ do
 			prevScoreAlliance, prevScoreHorde = aScore, hScore
 			self:RegisterEvent("UPDATE_UI_WIDGET", UPDATE_UI_WIDGET)
 			self:StartGraveyardTimer()
+			self:StartFlagCarriers({ allianceWidgetID = allianceWidgetID, hordeWidgetID = hordeWidgetID })
 		end
 
 		function mod:ExitZone()
@@ -272,6 +277,7 @@ do
 			allianceWidgetID, hordeWidgetID, timeWidgetID = nil, nil, nil
 			self:UnregisterEvent("UPDATE_UI_WIDGET")
 			self:StopGraveyardTimer()
+			self:StopFlagCarriers()
 		end
 	end
 end

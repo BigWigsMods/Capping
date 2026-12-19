@@ -22,6 +22,7 @@ L.horde = "Orda"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Tempo restante"
 --L.resurrection = "Resurrection"
+--L.carrierOutOfRange = "Out of range - cannot click"
 
 --L.hordeGate = "Horde Gate"
 --L.allianceGate = "Alliance Gate"

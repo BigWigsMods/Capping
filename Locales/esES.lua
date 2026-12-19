@@ -22,6 +22,7 @@ L.flagRespawns = "La bandera se ha restablecido"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Tiempo"
 --L.resurrection = "Resurrection"
+--L.carrierOutOfRange = "Out of range - cannot click"
 
 L.hordeGate = "Puerta de la Horda"
 L.allianceGate = "Puerta de la Alianza"

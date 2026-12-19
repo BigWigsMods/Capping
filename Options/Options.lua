@@ -34,6 +34,7 @@ do
 	local function IsDetachedIconDisabled() return not cap.db.profile.icon or not cap.db.profile.detachedIcon end
 	local function IsAnchorPointDefault() return cap.db.profile.position[5] == defaultProfile.position[5] end
 	local function IsCopyCustomAnchorWidthEnabled() return cap.db.profile.copyCustomAnchorWidth end
+	local function IsFlagCarriersDisabled() return not cap.db.profile.flagCarriers end
 
 	local function GetColor(info)
 		local color = cap.db.profile[info[#info]]
@@ -91,6 +92,10 @@ do
 	end
 
 	local sharingVersion = "CAP1"
+	local excludedFromExport = {
+		targetFriendlyCarrierKeybind = true,
+		targetEnemyCarrierKeybind = true,
+	}
 	local importString = ""
 	local importedProfile = nil
 	local importTargetProfile = nil
@@ -107,7 +112,9 @@ do
 			profile = {},
 		}
 		for k in next, defaultProfile do
-			exportData.profile[k] = cap.db.profile[k]
+			if not excludedFromExport[k] then
+				exportData.profile[k] = cap.db.profile[k]
+			end
 		end
 		local serialized = C_EncodingUtil.SerializeCBOR(exportData)
 		local compressed = C_EncodingUtil.CompressString(serialized, 0) -- Enum.CompressionMethod.Deflate = 0
@@ -136,7 +143,7 @@ do
 		if data.version ~= sharingVersion or type(data.profile) ~= "table" then return end
 
 		for k in next, defaultProfile do
-			if type(data.profile[k]) ~= "nil" then
+			if not excludedFromExport[k] and type(data.profile[k]) ~= "nil" then
 				importedProfile = data.profile
 				return
 			end
@@ -153,13 +160,15 @@ do
 			return
 		end
 		for k, defaultValue in next, defaultProfile do
-			local value = importedProfile[k]
-			if type(value) ~= "nil" then
-				cap.db.profile[k] = type(value) == "table" and CopyTable(value) or value
-			elseif type(defaultValue) == "table" then
-				cap.db.profile[k] = CopyTable(defaultValue)
-			else
-				cap.db.profile[k] = defaultValue
+			if not excludedFromExport[k] then
+				local value = importedProfile[k]
+				if type(value) ~= "nil" then
+					cap.db.profile[k] = type(value) == "table" and CopyTable(value) or value
+				elseif type(defaultValue) == "table" then
+					cap.db.profile[k] = CopyTable(defaultValue)
+				else
+					cap.db.profile[k] = defaultValue
+				end
 			end
 		end
 		ClearImportState()
@@ -201,6 +210,18 @@ do
 	end
 	local function SetSimpleOption(info, value)
 		cap.db.profile[info[#info]] = value
+	end
+	local function SetFlagCarrierKeybind(info, key)
+		local optionKey = info[#info]
+		key = key:upper()
+		cap.db.profile[optionKey] = key
+		if key ~= "" then
+			local otherKey = optionKey == "targetFriendlyCarrierKeybind" and "targetEnemyCarrierKeybind" or "targetFriendlyCarrierKeybind"
+			if cap.db.profile[otherKey] == key then
+				cap.db.profile[otherKey] = ""
+			end
+		end
+		cap.UpdateProfile()
 	end
 
 	local acOptions = {
@@ -927,45 +948,16 @@ do
 						order = 2,
 						set = SetSimpleOption,
 					},
-					clickBarsHeader = {
+					battlegroundFeaturesHeader = {
 						type = "header",
-						name = L.clickableBars,
+						name = L.battlegroundFeatures,
 						order = 3,
-					},
-					barOnShift = {
-						type = "select",
-						name = L.shiftClick,
-						desc = L.barClickDesc,
-						order = 4,
-						values = barClickOptions,
-						set = SetBarClickOption,
-					},
-					barOnControl = {
-						type = "select",
-						name = L.controlClick,
-						desc = L.barClickDesc,
-						order = 5,
-						values = barClickOptions,
-						set = SetBarClickOption,
-					},
-					barOnAlt = {
-						type = "select",
-						name = L.altClick,
-						desc = L.barClickDesc,
-						order = 6,
-						values = barClickOptions,
-						set = SetBarClickOption,
-					},
-					autoTurnInHeader = {
-						type = "header",
-						name = "",
-						order = 7,
 					},
 					autoTurnIn = {
 						type = "toggle",
 						name = L.autoTurnIn,
 						desc = L.autoTurnInDesc,
-						order = 8,
+						order = 4,
 						width = "full",
 						set = SetSimpleOption,
 					},
@@ -973,27 +965,81 @@ do
 						type = "toggle",
 						name = L.graveyardTimer,
 						desc = L.graveyardTimerDesc,
-						order = 9,
+						order = 5,
 						width = "full",
 						hidden = cap.isRetail,
+					},
+					flagCarriers = {
+						type = "toggle",
+						name = L.flagCarriers,
+						desc = L.flagCarriersDesc,
+						order = 6,
+						width = "full",
+					},
+					targetFriendlyCarrierKeybind = {
+						type = "keybinding",
+						name = L.targetFriendlyCarrier,
+						desc = L.targetFriendlyCarrierDesc,
+						order = 7,
+						width = 1.5,
+						disabled = IsFlagCarriersDisabled,
+						set = SetFlagCarrierKeybind,
+					},
+					targetEnemyCarrierKeybind = {
+						type = "keybinding",
+						name = L.targetEnemyCarrier,
+						desc = L.targetEnemyCarrierDesc,
+						order = 8,
+						width = 1.5,
+						disabled = IsFlagCarriersDisabled,
+						set = SetFlagCarrierKeybind,
+					},
+					clickBarsHeader = {
+						type = "header",
+						name = L.clickableBars,
+						order = 9,
+					},
+					barOnShift = {
+						type = "select",
+						name = L.shiftClick,
+						desc = L.barClickDesc,
+						order = 10,
+						values = barClickOptions,
+						set = SetBarClickOption,
+					},
+					barOnControl = {
+						type = "select",
+						name = L.controlClick,
+						desc = L.barClickDesc,
+						order = 11,
+						values = barClickOptions,
+						set = SetBarClickOption,
+					},
+					barOnAlt = {
+						type = "select",
+						name = L.altClick,
+						desc = L.barClickDesc,
+						order = 12,
+						values = barClickOptions,
+						set = SetBarClickOption,
 					},
 					resetSpacer = {
 						type = "description",
 						name = "\n\n",
-						order = 10,
+						order = 13,
 						width = "full",
 					},
 					resetHeader = {
 						type = "header",
 						name = "",
-						order = 11,
+						order = 14,
 					},
 					reset = {
 						type = "execute",
 						name = L.reset,
 						desc = L.resetDesc,
-						order = 12,
-						arg = {"queueBars", "useMasterForQueue", "barOnShift", "barOnControl", "barOnAlt", "autoTurnIn", "graveyardTimer"},
+						order = 15,
+						arg = {"queueBars", "useMasterForQueue", "barOnShift", "barOnControl", "barOnAlt", "autoTurnIn", "graveyardTimer", "flagCarriers", "targetFriendlyCarrierKeybind", "targetEnemyCarrierKeybind"},
 						func = ResetSettings,
 					},
 				},

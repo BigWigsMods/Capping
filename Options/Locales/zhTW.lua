@@ -100,6 +100,13 @@ L.loudQueueDesc = "當隊列就緒時，使用主聲道播放提示音。"
 --L.autoTurnInDesc = "Automatically turn in quest items in zones like Alterac Valley and Ashran."
 --L.graveyardTimer = "Resurrection Timer"
 --L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
+--L.flagCarriers = "Flag Carriers"
+--L.flagCarriersDesc = "Display clickable flag carrier names and health next to the score in capture-the-flag battlegrounds."
+--L.targetFriendlyCarrier = "Target Friendly Flag Carrier"
+--L.targetFriendlyCarrierDesc = "Set a keybind to target your team's flag carrier in capture-the-flag battlegrounds."
+--L.targetEnemyCarrier = "Target Enemy Flag Carrier"
+--L.targetEnemyCarrierDesc = "Set a keybind to target the enemy team's flag carrier in capture-the-flag battlegrounds."
+--L.battlegroundFeatures = "Battleground Features"
 
 --- Profiles
 L.import = "匯入"

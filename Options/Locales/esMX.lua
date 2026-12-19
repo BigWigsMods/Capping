@@ -99,6 +99,13 @@ L.autoTurnIn = "Entregar automáticamente"
 L.autoTurnInDesc = "Automáticamente entrega objetos de misión en zonas como Valle de Alterac y Ashran."
 --L.graveyardTimer = "Resurrection Timer"
 --L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
+--L.flagCarriers = "Flag Carriers"
+--L.flagCarriersDesc = "Display clickable flag carrier names and health next to the score in capture-the-flag battlegrounds."
+--L.targetFriendlyCarrier = "Target Friendly Flag Carrier"
+--L.targetFriendlyCarrierDesc = "Set a keybind to target your team's flag carrier in capture-the-flag battlegrounds."
+--L.targetEnemyCarrier = "Target Enemy Flag Carrier"
+--L.targetEnemyCarrierDesc = "Set a keybind to target the enemy team's flag carrier in capture-the-flag battlegrounds."
+--L.battlegroundFeatures = "Battleground Features"
 
 --- Profiles
 L.import = "Importar"

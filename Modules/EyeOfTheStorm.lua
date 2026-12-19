@@ -26,11 +26,13 @@ if isClassic then
 	function mod:EnterZone()
 		self:StartZone(classicConfig)
 		self:StartGraveyardTimer()
+		self:StartFlagCarriers(classicConfig)
 	end
 
 	function mod:ExitZone()
 		self:StopZone()
 		self:StopGraveyardTimer()
+		self:StopFlagCarriers()
 	end
 
 	mod:RegisterZone(566)
@@ -156,7 +158,9 @@ else
 	}
 
 	function mod:EnterZone(id)
-		self:StartZone(id == 566 and normalConfig or ratedConfig)
+		local config = id == 566 and normalConfig or ratedConfig
+		self:StartZone(config)
+		self:StartFlagCarriers(config)
 		if id == 566 and self:GetActiveMode() == "brawl" then -- Gravity Lapse brawl
 			self:RegisterEvent("RAID_BOSS_WHISPER")
 		end
@@ -166,6 +170,7 @@ else
 		gravSignals:CancelAllSignals()
 		extraMsg = nil
 		self:UnregisterEvent("RAID_BOSS_WHISPER")
+		self:StopFlagCarriers()
 		self:StopZone()
 	end
 
