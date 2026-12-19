@@ -8,16 +8,31 @@ do
 end
 
 do
-	local icon = {136441, C_Minimap.GetPOITextureCoords(isVanilla and 6 or 45)} -- White flag, or red exclamation flag on Vanilla where white flag doesn't exist
+	local FLAG_RESPAWN_ICON = {136441, C_Minimap.GetPOITextureCoords(isVanilla and 6 or 45)} -- White flag, or red exclamation flag on Vanilla where white flag doesn't exist
+	local ALLIANCE_FLAG_ICON = 132486 -- Interface/Icons/INV_BannerPVP_02
+	local HORDE_FLAG_ICON = 132485 -- Interface/Icons/INV_BannerPVP_01
+	local TIME_REMAINING_ICON = 134420 -- Interface/Icons/INV_Misc_Rune_07
+
 	local prevScoreAlliance, prevScoreHorde = nil, nil
+	local flagStates = {
+		Horde = "base", -- "base", "held", "dropping", "dropped"
+		Alliance = "base",
+	}
 	local GetIconAndTextWidgetVisualizationInfo = C_UIWidgetManager.GetIconAndTextWidgetVisualizationInfo
-	local strmatch, tonumber = string.match, tonumber
+	local format, strmatch, tonumber = string.format, string.match, tonumber
+
+	local function StartFlagResetBar(faction, duration)
+		local isAlliance = faction == "Alliance"
+		local label = format(L.nodeReset, isAlliance and L.allianceFlag or L.hordeFlag)
+		local bar = mod:StartBar(label, duration, isAlliance and ALLIANCE_FLAG_ICON or HORDE_FLAG_ICON, isAlliance and "colorAlliance" or "colorHorde")
+		bar:Set("capping:flagreset", faction)
+		bar:Set("capping:englishname", isAlliance and "Alliance Flag (Reset)" or "Horde Flag (Reset)")
+	end
 	if isRetail then
 		local GetDoubleStatusBarWidgetVisualizationInfo = C_UIWidgetManager.GetDoubleStatusBarWidgetVisualizationInfo
 		local GetDoubleStateIconRowVisualizationInfo = C_UIWidgetManager.GetDoubleStateIconRowVisualizationInfo
 		local GetActiveMatchState = C_PvP.GetActiveMatchState
 		local GetSpellName = C_Spell.GetSpellName
-		local format = string.format
 
 		local FOCUSED_ASSAULT_SPELL_ID = 46392
 		local FOCUSED_ASSAULT_ICON = 136004
@@ -31,10 +46,6 @@ do
 		local assaultTimer = nil
 		local assaultNextStack = 0
 		local assaultIntervalSeconds = ASSAULT_INTERVAL_NORMAL_SECONDS
-		local flagStates = {
-			Horde = "base", -- "base", "held", "dropping", "dropped"
-			Alliance = "base",
-		}
 
 		-- Cancel the active assault stack timer and clear its bar.
 		local function StopAssaultTimer()
@@ -77,6 +88,9 @@ do
 		-- Track per-flag drop/return transitions from Widget 1640 icons.
 		local function UpdateFlagStateFromIcon(faction, iconData)
 			if iconData and iconData.iconState == 1 then
+				if flagStates[faction] == "dropped" then
+					mod:StopBarByData("capping:flagreset", faction)
+				end
 				flagStates[faction] = "held"
 			elseif flagStates[faction] == "held" then
 				flagStates[faction] = "dropping"
@@ -88,8 +102,10 @@ do
 			local flagState = flagStates[faction]
 			if flagState == "dropping" then
 				flagStates[faction] = "dropped"
+				StartFlagResetBar(faction, 14)
 			elseif flagState == "dropped" then
 				flagStates[faction] = "base"
+				mod:StopBarByData("capping:flagreset", faction)
 				if flagStates.Horde == "base" and flagStates.Alliance == "base" then
 					StopAssaultTimer()
 				end
@@ -114,8 +130,8 @@ do
 				if minutes and seconds then
 					local remainingSeconds = seconds + (minutes*60) + 1
 					if remainingSeconds > 3 then -- Safety
-						local newBar = mod:StartBar(L.timeRemaining, remainingSeconds, 134420, "colorOther") -- Interface/Icons/INV_Misc_Rune_07
-						newBar:Set("capping:englishname", "Time Remaining")
+						local bar = mod:StartBar(L.timeRemaining, remainingSeconds, TIME_REMAINING_ICON, "colorOther")
+						bar:Set("capping:englishname", "Time Remaining")
 					end
 				end
 			end
@@ -146,16 +162,25 @@ do
 			local newAlliance, newHorde = widgetData.leftBarValue, widgetData.rightBarValue
 			if prevScoreAlliance == nil then -- Mid-match join before widget 2 populated, record score without starting a respawn bar
 				prevScoreAlliance, prevScoreHorde = newAlliance, newHorde
+				if flagStates.Horde == "dropping" then
+					flagStates.Horde = "base"
+				end
+				if flagStates.Alliance == "dropping" then
+					flagStates.Alliance = "base"
+				end
 				return
 			end
 
-			local captured = newAlliance > prevScoreAlliance or newHorde > prevScoreHorde
+			local isCaptured = newAlliance > prevScoreAlliance or newHorde > prevScoreHorde
 			prevScoreAlliance, prevScoreHorde = newAlliance, newHorde
-			if captured then
-				flagStates.Horde = "base"
-				flagStates.Alliance = "base"
+			if isCaptured then
+				flagStates = {
+					Horde = "base",
+					Alliance = "base",
+				}
 				StopAssaultTimer()
-				local bar = mod:StartBar(L.flagRespawns, 11, icon, "colorOther") -- Respawn varies ~10-14s
+				mod:StopBarByData("capping:flagreset")
+				local bar = mod:StartBar(L.flagRespawns, 11, FLAG_RESPAWN_ICON, "colorOther") -- Respawn varies ~10-14s
 				bar:Set("capping:englishname", "Flag respawns")
 			end
 		end
@@ -164,9 +189,6 @@ do
 
 		function mod:EnterZone()
 			assaultIntervalSeconds = self:GetActiveMode() == "solo" and ASSAULT_INTERVAL_SOLO_SECONDS or ASSAULT_INTERVAL_NORMAL_SECONDS
-			StopAssaultTimer()
-			flagStates.Horde = "base"
-			flagStates.Alliance = "base"
 			local state = GetActiveMatchState()
 			if state == 1 or state == 2 then -- Enum.PvPMatchState: 1 = Waiting, 2 = StartUp (gates closed, score is 0-0)
 				prevScoreAlliance, prevScoreHorde = 0, 0
@@ -174,8 +196,6 @@ do
 				local widgetData = GetDoubleStatusBarWidgetVisualizationInfo(2)
 				if widgetData and widgetData.leftBarMax and widgetData.leftBarMax > 0 then
 					prevScoreAlliance, prevScoreHorde = widgetData.leftBarValue, widgetData.rightBarValue
-				else
-					prevScoreAlliance, prevScoreHorde = nil, nil
 				end
 				local rowInfo = GetDoubleStateIconRowVisualizationInfo(1640)
 				if rowInfo and rowInfo.shownState == 1 then
@@ -196,8 +216,10 @@ do
 
 		function mod:ExitZone()
 			prevScoreAlliance, prevScoreHorde = nil, nil
-			flagStates.Horde = "base"
-			flagStates.Alliance = "base"
+			flagStates = {
+				Horde = "base",
+				Alliance = "base",
+			}
 			StopAssaultTimer()
 			self:UnregisterEvent("UPDATE_UI_WIDGET")
 			self:UnregisterEvent("CHAT_MSG_BG_SYSTEM_ALLIANCE")
@@ -207,8 +229,65 @@ do
 	else -- Classic & WoW Forever (separate IconAndText widgets per faction instead of Retail's DoubleStatusBar)
 		local prevMinutes = nil
 		local allianceWidgetID, hordeWidgetID, timeWidgetID = nil, nil, nil
+		local pendingReturnCounts = {
+			Horde = 0,
+			Alliance = 0,
+		}
+		local pendingFlagTimers = {
+			Horde = nil,
+			Alliance = nil,
+		}
 
-		-- Parse Classic/Forever flag score text (e.g. "1/3")
+		local function ClearPendingFlagChecks()
+			pendingFlagTimers.Horde = mod:CancelTimer(pendingFlagTimers.Horde)
+			pendingFlagTimers.Alliance = mod:CancelTimer(pendingFlagTimers.Alliance)
+			pendingReturnCounts = {
+				Horde = 0,
+				Alliance = 0,
+			}
+		end
+
+		local function ResolvePendingFlagState(faction)
+			pendingFlagTimers[faction] = nil
+			local count = pendingReturnCounts[faction]
+			pendingReturnCounts[faction] = 0
+			if flagStates[faction] == "dropping" then
+				flagStates[faction] = "base"
+			elseif count > 0 and flagStates[faction] == "dropped" then
+				flagStates[faction] = "base"
+				mod:StopBarByData("capping:flagreset", faction)
+			end
+		end
+
+		local pendingFlagCallbacks = {
+			Alliance = function() ResolvePendingFlagState("Alliance") end,
+			Horde = function() ResolvePendingFlagState("Horde") end,
+		}
+
+		local function HandleClassicFlagChat(faction)
+			local flagState = flagStates[faction]
+			if flagState == "dropping" then
+				flagStates[faction] = "dropped"
+				StartFlagResetBar(faction, 12)
+			elseif flagState == "dropped" then
+				-- Classic/Forever uses the same faction channel for returning own flag and picking up enemy flag,
+				-- so defer 1 frame to let a same-tick enemy pickup (widget state == 2) consume this message.
+				pendingReturnCounts[faction] = pendingReturnCounts[faction] + 1
+				if not pendingFlagTimers[faction] then
+					pendingFlagTimers[faction] = mod:Timer(0, pendingFlagCallbacks[faction])
+				end
+			end
+		end
+
+		local function CHAT_MSG_BG_SYSTEM_ALLIANCE()
+			HandleClassicFlagChat("Alliance")
+		end
+
+		local function CHAT_MSG_BG_SYSTEM_HORDE()
+			HandleClassicFlagChat("Horde")
+		end
+
+		-- Parse Classic/Forever flag score text (e.g. "1/3") and widget state (1 = at base/dropped, 2 = carried).
 		local function ParseClassicFlagWidget(widgetID)
 			local tbl = GetIconAndTextWidgetVisualizationInfo(widgetID)
 			if tbl and tbl.state > 0 and tbl.text then
@@ -216,66 +295,106 @@ do
 				score = tonumber(score)
 				maxScore = tonumber(maxScore)
 				if score and maxScore and maxScore > 0 then
-					return score
+					return score, tbl.state
 				end
 			end
-			return nil
+			return nil, nil
 		end
 
-		-- Start a flag respawn bar when a faction's score increases.
-		local function CheckClassicFlagScore(widgetID, prevScore)
-			local score = ParseClassicFlagWidget(widgetID)
+		-- Start a flag respawn bar when a faction's score increases, and track flag carrier/drop transitions.
+		local function CheckClassicFlagWidget(widgetID, prevScore, flagFaction, carrierFaction)
+			local score, state = ParseClassicFlagWidget(widgetID)
 			if score then
 				if prevScore ~= nil and score > prevScore then
-					local bar = mod:StartBar(L.flagRespawns, 11, icon, "colorOther") -- Respawn varies ~10-14s
+					flagStates = {
+						Horde = "base",
+						Alliance = "base",
+					}
+					ClearPendingFlagChecks()
+					mod:StopBarByData("capping:flagreset")
+					local bar = mod:StartBar(L.flagRespawns, 11, FLAG_RESPAWN_ICON, "colorOther") -- Respawn varies ~10-14s
 					bar:Set("capping:englishname", "Flag respawns")
+				elseif state == 2 then
+					if flagStates[flagFaction] ~= "held" then
+						if flagStates[flagFaction] == "dropped" then
+							mod:StopBarByData("capping:flagreset", flagFaction)
+						end
+						flagStates[flagFaction] = "held"
+						if pendingReturnCounts[carrierFaction] > 0 then
+							pendingReturnCounts[carrierFaction] = pendingReturnCounts[carrierFaction] - 1
+						end
+					end
+				elseif flagStates[flagFaction] == "held" then
+					flagStates[flagFaction] = "dropping"
+					if not pendingFlagTimers[flagFaction] then
+						pendingFlagTimers[flagFaction] = mod:Timer(0, pendingFlagCallbacks[flagFaction])
+					end
 				end
 				return score
 			end
 			return prevScore
 		end
 
-		local function UPDATE_UI_WIDGET(widgetInfo)
-			if not widgetInfo then return end
-			local widgetID = widgetInfo.widgetID
-			if widgetID == allianceWidgetID then
-				prevScoreAlliance = CheckClassicFlagScore(widgetID, prevScoreAlliance)
-			elseif widgetID == hordeWidgetID then
-				prevScoreHorde = CheckClassicFlagScore(widgetID, prevScoreHorde)
-			elseif widgetID == timeWidgetID then -- Wrath/Cata/Mists match timer, whole minutes only, widget does not exist on Vanilla/TBC/Forever
-				local tbl = GetIconAndTextWidgetVisualizationInfo(widgetID)
-				if tbl and tbl.state == 1 and tbl.text then
-					local minutes = strmatch(tbl.text, "(%d+)")
-					minutes = tonumber(minutes)
-					if minutes and minutes > 0 and minutes < 16 and minutes ~= prevMinutes then -- Starts at 25min, wait until 15min is left
-						prevMinutes = minutes
-						local remaining = minutes * 60
-						local bar = mod:StartBar(L.timeRemaining, remaining, 134420, "colorOther", nil, minutes > 5 and 900 or 300) -- Interface/Icons/INV_Misc_Rune_07
-						bar:Set("capping:englishname", "Time Remaining")
-					end
+		-- Wrath/Cata/Mists match timer, whole minutes only, widget does not exist on Vanilla/TBC/Forever
+		local function GetTimeRemaining()
+			local tbl = GetIconAndTextWidgetVisualizationInfo(timeWidgetID)
+			if tbl and tbl.state == 1 and tbl.text then
+				local minutes = strmatch(tbl.text, "(%d+)")
+				minutes = tonumber(minutes)
+				if minutes and minutes > 0 and minutes < 16 and minutes ~= prevMinutes then -- Starts at 25min, wait until 15min is left
+					prevMinutes = minutes
+					local remainingSeconds = minutes * 60
+					local bar = mod:StartBar(L.timeRemaining, remainingSeconds, TIME_REMAINING_ICON, "colorOther", nil, minutes > 5 and 900 or 300)
+					bar:Set("capping:englishname", "Time Remaining")
 				end
 			end
 		end
 
-		function mod:EnterZone(id)
-			if id == 726 then -- Twin Peaks (Cata/Mists): alliance, horde, time widget IDs
-				allianceWidgetID, hordeWidgetID, timeWidgetID = 5434, 5412, 5459
-			else -- Warsong Gulch (489): alliance, horde, time widget IDs (4330 is Wrath/Cata/Mists, there's no time widget on Vanilla/TBC/Forever)
-				allianceWidgetID, hordeWidgetID, timeWidgetID = 1891, 1892, 4330
+		local function UPDATE_UI_WIDGET(widgetInfo)
+			if not widgetInfo then return end
+			local widgetID = widgetInfo.widgetID
+			if widgetID == allianceWidgetID then
+				prevScoreAlliance = CheckClassicFlagWidget(widgetID, prevScoreAlliance, "Horde", "Alliance")
+			elseif widgetID == hordeWidgetID then
+				prevScoreHorde = CheckClassicFlagWidget(widgetID, prevScoreHorde, "Alliance", "Horde")
+			elseif widgetID == timeWidgetID then
+				GetTimeRemaining()
 			end
-			local aScore = ParseClassicFlagWidget(allianceWidgetID)
-			local hScore = ParseClassicFlagWidget(hordeWidgetID)
-			prevScoreAlliance, prevScoreHorde = aScore, hScore
+		end
+
+		local wsgConfig = { allianceWidgetID = 1891, hordeWidgetID = 1892, timeWidgetID = 4330 }
+		local tpConfig = { allianceWidgetID = 5434, hordeWidgetID = 5412, timeWidgetID = 5459 }
+
+		function mod:EnterZone(id)
+			local config = id == 726 and tpConfig or wsgConfig
+			allianceWidgetID, hordeWidgetID, timeWidgetID = config.allianceWidgetID, config.hordeWidgetID, config.timeWidgetID
+			local scoreAlliance, stateAlliance = ParseClassicFlagWidget(allianceWidgetID)
+			local scoreHorde, stateHorde = ParseClassicFlagWidget(hordeWidgetID)
+			prevScoreAlliance, prevScoreHorde = scoreAlliance, scoreHorde
+			flagStates = {
+				Horde = stateAlliance == 2 and "held" or "base",
+				Alliance = stateHorde == 2 and "held" or "base",
+			}
+			GetTimeRemaining()
 			self:RegisterEvent("UPDATE_UI_WIDGET", UPDATE_UI_WIDGET)
+			self:RegisterEvent("CHAT_MSG_BG_SYSTEM_ALLIANCE", CHAT_MSG_BG_SYSTEM_ALLIANCE)
+			self:RegisterEvent("CHAT_MSG_BG_SYSTEM_HORDE", CHAT_MSG_BG_SYSTEM_HORDE)
 			self:StartGraveyardTimer()
-			self:StartFlagCarriers({ allianceWidgetID = allianceWidgetID, hordeWidgetID = hordeWidgetID })
+			self:StartFlagCarriers(config)
 		end
 
 		function mod:ExitZone()
 			prevMinutes = nil
 			prevScoreAlliance, prevScoreHorde = nil, nil
 			allianceWidgetID, hordeWidgetID, timeWidgetID = nil, nil, nil
+			flagStates = {
+				Horde = "base",
+				Alliance = "base",
+			}
+			ClearPendingFlagChecks()
 			self:UnregisterEvent("UPDATE_UI_WIDGET")
+			self:UnregisterEvent("CHAT_MSG_BG_SYSTEM_ALLIANCE")
+			self:UnregisterEvent("CHAT_MSG_BG_SYSTEM_HORDE")
 			self:StopGraveyardTimer()
 			self:StopFlagCarriers()
 		end
