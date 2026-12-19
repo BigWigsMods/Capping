@@ -314,6 +314,7 @@ do
 	function mod:EnterZone()
 		self:StartZone(flagConfig)
 		if isClassic then
+			self:StartGraveyardTimer()
 			StartClassicIoC(self)
 		end
 	end
@@ -321,6 +322,7 @@ end
 
 function mod:ExitZone()
 	if isClassic then
+		self:StopGraveyardTimer()
 		StopClassicIoC(self)
 	end
 	self:StopZone()

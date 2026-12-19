@@ -97,6 +97,8 @@ L.loudQueue = "Cola ruidosa"
 L.loudQueueDesc = "Cuando la cola esté lista el sonido de notificación será forzado a sonar a través del canal de sonido 'General'."
 L.autoTurnIn = "Entregar automáticamente"
 L.autoTurnInDesc = "Automáticamente entrega objetos de misión en zonas como Valle de Alterac y Ashran."
+--L.graveyardTimer = "Resurrection Timer"
+--L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 
 --- Profiles
 L.import = "Importar"

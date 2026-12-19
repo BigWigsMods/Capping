@@ -21,6 +21,7 @@ L.horde = "Horda"
 L.flagRespawns = "Bandeira reaparece"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Tempo restante"
+--L.resurrection = "Resurrection"
 
 L.hordeGate = "Portão da Horda"
 L.allianceGate = "Portão da Aliança"

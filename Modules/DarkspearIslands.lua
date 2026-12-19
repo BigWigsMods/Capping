@@ -63,11 +63,13 @@ do
 	}
 	function mod:EnterZone()
 		self:StartZone(zoneConfig)
+		self:StartGraveyardTimer()
 	end
 end
 
 function mod:ExitZone()
 	self:StopZone()
+	self:StopGraveyardTimer()
 end
 
 mod:RegisterZone(2997) -- Darkspear Islands

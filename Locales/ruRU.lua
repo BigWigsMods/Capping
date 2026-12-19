@@ -21,6 +21,7 @@ L.horde = "Орда"
 L.flagRespawns = "Появление Флагов"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Осталось"
+--L.resurrection = "Resurrection"
 
 L.hordeGate = "Врата крепости Орды"
 L.allianceGate = "Врата крепости Альянса"

@@ -158,6 +158,7 @@ else
 
 	function mod:EnterZone()
 		self:StartZone(classicConfig)
+		self:StartGraveyardTimer()
 	end
 
 	mod:RegisterZone(1105)
@@ -165,4 +166,7 @@ end
 
 function mod:ExitZone()
 	self:StopZone()
+	if not isRetail then
+		self:StopGraveyardTimer()
+	end
 end

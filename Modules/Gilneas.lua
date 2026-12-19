@@ -78,11 +78,17 @@ do
 
 	function mod:EnterZone()
 		self:StartZone(zoneConfig)
+		if not isRetail then
+			self:StartGraveyardTimer()
+		end
 	end
 end
 
 function mod:ExitZone()
 	self:StopZone()
+	if not isRetail then
+		self:StopGraveyardTimer()
+	end
 end
 
 mod:RegisterZone(761)

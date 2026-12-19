@@ -21,6 +21,7 @@ L.horde = "部落"
 L.flagRespawns = "旗幟已重置"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "剩餘時間"
+--L.resurrection = "Resurrection"
 
 L.hordeGate = "部落大門"
 L.allianceGate = "聯盟大門"

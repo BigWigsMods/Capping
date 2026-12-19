@@ -9,6 +9,7 @@ local tooltip = CreateFrame("GameTooltip", "CappingTooltip", UIParent, "GameTool
 local HideBarTooltip
 local L = mod.L
 mod.isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+frame.isRetail = mod.isRetail
 mod.isForever = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
 mod.isVanilla = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC
 mod.isTBC = WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC
@@ -115,12 +116,13 @@ local defaults = {
 		barOnControl = "INSTANCE_CHAT",
 		barOnAlt = "NONE",
 		autoTurnIn = true,
+		graveyardTimer = true,
 	},
 }
 frame.defaultProfile = defaults.profile
 
 local barFont, barFontFlags, barTexture = nil, nil, nil
-local RefixPosition, UpdateMover, UpdateProfile, NotifyOptions, ApplyBarLayout
+local RefixPosition, UpdateMover, UpdateProfile, NotifyOptions, ApplyBarLayout, UpdateGraveyardTimerState
 do
 	local bitband, pcall = bit.band, pcall
 	local defaultProfile = defaults.profile
@@ -606,6 +608,10 @@ do
 					bar:Stop()
 				end
 			end
+		end
+
+		if UpdateGraveyardTimerState then
+			UpdateGraveyardTimerState()
 		end
 
 		frame.UpdateBarClickState()
@@ -2694,6 +2700,212 @@ do
 					end
 				end
 			end
+		end
+	end
+
+	if not mod.isRetail then
+		local GRAVEYARD_WAVE_INTERVAL = 31.5
+		local isResurrectionTranslated = L.resurrection ~= "Resurrection"
+
+		local GetActiveMatchState = mod.isForever and C_PvP.GetActiveMatchState or nil
+		local GetAreaSpiritHealerTime = GetAreaSpiritHealerTime
+		local GetInstanceInfo = GetInstanceInfo
+		local GetNumGroupMembers = GetNumGroupMembers
+		local GetTime = GetTime
+		local UnitFactionGroup = UnitFactionGroup
+		local UnitGUID = UnitGUID
+		local UnitIsDeadOrGhost = UnitIsDeadOrGhost
+		local abs, ceil, min = math.abs, math.ceil, math.min
+
+		local graveyardOwner = {}
+		local activeGraveyardMod = nil
+		local graveyardRequiredPlayers = 2
+		local graveyardBarColor = nil
+		local isGraveyardTracking = false
+		local graveyardRepeatTimer = nil
+		local lastWaveTime = 0
+		local firstResurrectTime = 0
+		local waveResurrectCount = 0
+		local deadGUIDs = {}
+
+		local StartGraveyardBar
+		local function OnGraveyardTimerDone()
+			graveyardRepeatTimer = nil
+			if isGraveyardTracking then
+				StartGraveyardBar(GRAVEYARD_WAVE_INTERVAL)
+			end
+		end
+
+		function StartGraveyardBar(remainingSeconds)
+			if not activeGraveyardMod or remainingSeconds <= 0 then return end
+			graveyardRepeatTimer = CancelTimer(graveyardRepeatTimer)
+			local bar = activeGraveyardMod:StartBar(L.resurrection, remainingSeconds, 135955, graveyardBarColor, nil, GRAVEYARD_WAVE_INTERVAL) -- Interface/Icons/Spell_Holy_Resurrection
+			bar:Set("capping:graveyard", true)
+			if isResurrectionTranslated then
+				bar:Set("capping:englishname", "Resurrection")
+			end
+			graveyardRepeatTimer = NewTimer(remainingSeconds, OnGraveyardTimerDone)
+		end
+
+		local function TriggerWave(elapsedSeconds)
+			local currentTime = GetTime()
+			-- Ignore duplicate triggers when multiple players resurrect on the same wave
+			if currentTime - lastWaveTime < 5 then
+				return
+			end
+			lastWaveTime = currentTime
+			firstResurrectTime = 0
+			waveResurrectCount = 0
+			StartGraveyardBar(GRAVEYARD_WAVE_INTERVAL - (elapsedSeconds or 0))
+		end
+
+		local function AREA_SPIRIT_HEALER_IN_RANGE()
+			local remainingSeconds = GetAreaSpiritHealerTime()
+			if not remainingSeconds or remainingSeconds <= 0 then return end
+			-- GetAreaSpiritHealerTime() returns a whole number, so add 0.5s
+			local estimatedRemaining = remainingSeconds + 0.5
+			local existingBar = activeGraveyardMod:GetBarByData("capping:graveyard", true)
+			local currentRemaining = existingBar and existingBar:GetRemainingTime()
+			-- Don't restart the bar for small changes (+/- 1s)
+			if not currentRemaining or abs(estimatedRemaining - currentRemaining) > 1 then
+				StartGraveyardBar(estimatedRemaining)
+			end
+		end
+
+		local function OnRaidUnitEvent(_, _, unit)
+			local guid = UnitGUID(unit)
+			if not guid then return end
+			if UnitIsDeadOrGhost(unit) then
+				deadGUIDs[guid] = true
+			elseif deadGUIDs[guid] then
+				deadGUIDs[guid] = nil
+				local currentTime = GetTime()
+				if currentTime - lastWaveTime < 5 then
+					return
+				end
+				-- Wait for multiple teammates to resurrect within 1.5s to ignore single-target rezzes and late updates
+				if firstResurrectTime > 0 and currentTime - firstResurrectTime <= 1.5 then
+					waveResurrectCount = waveResurrectCount + 1
+					if waveResurrectCount >= graveyardRequiredPlayers then
+						local elapsed = currentTime - firstResurrectTime
+						TriggerWave(elapsed)
+					end
+				else
+					firstResurrectTime = currentTime
+					waveResurrectCount = 1
+				end
+			end
+		end
+
+		local raidUnitGroups = {
+			{"raid1", "raid2", "raid3", "raid4"},
+			{"raid5", "raid6", "raid7", "raid8"},
+			{"raid9", "raid10", "raid11", "raid12"},
+			{"raid13", "raid14", "raid15", "raid16"},
+			{"raid17", "raid18", "raid19", "raid20"},
+			{"raid21", "raid22", "raid23", "raid24"},
+			{"raid25", "raid26", "raid27", "raid28"},
+			{"raid29", "raid30", "raid31", "raid32"},
+			{"raid33", "raid34", "raid35", "raid36"},
+			{"raid37", "raid38", "raid39", "raid40"},
+		}
+		local raidUnitFrames = {}
+		for i = 1, 10 do
+			local unitFrame = CreateFrame("Frame")
+			unitFrame:SetScript("OnEvent", OnRaidUnitEvent)
+			raidUnitFrames[i] = unitFrame
+		end
+
+		local function GROUP_ROSTER_UPDATE()
+			local updatedDead = {}
+			for i = 1, GetNumGroupMembers() do
+				local unit = ("raid%d"):format(i)
+				local guid = UnitGUID(unit)
+				if guid and UnitIsDeadOrGhost(unit) then
+					updatedDead[guid] = true
+				end
+			end
+			deadGUIDs = updatedDead
+		end
+
+		local PVP_MATCH_STATE_CHANGED
+		if mod.isForever then
+			function PVP_MATCH_STATE_CHANGED()
+				if GetActiveMatchState() == 3 then -- Enum.PvPMatchState.Engaged
+					API.UnregisterEvent(graveyardOwner, "PVP_MATCH_STATE_CHANGED")
+					-- First wave starts ~1.5s after gates open
+					StartGraveyardBar(GRAVEYARD_WAVE_INTERVAL + 1.5)
+				end
+			end
+		end
+
+		local function DisableGraveyardTracking()
+			if isGraveyardTracking then
+				isGraveyardTracking = false
+				for i = 1, 10 do
+					raidUnitFrames[i]:UnregisterAllEvents()
+				end
+				if mod.isForever then
+					API.UnregisterEvent(graveyardOwner, "PVP_MATCH_STATE_CHANGED")
+				end
+				API.UnregisterEvent(graveyardOwner, "AREA_SPIRIT_HEALER_IN_RANGE")
+				API.UnregisterEvent(graveyardOwner, "PLAYER_UNGHOST")
+				API.UnregisterEvent(graveyardOwner, "GROUP_ROSTER_UPDATE")
+			end
+			graveyardRepeatTimer = CancelTimer(graveyardRepeatTimer)
+			lastWaveTime = 0
+			firstResurrectTime = 0
+			waveResurrectCount = 0
+			deadGUIDs = {}
+			if activeGraveyardMod then
+				activeGraveyardMod:StopBarByData("capping:graveyard", true)
+			end
+		end
+
+		local function EnableGraveyardTracking()
+			if not isGraveyardTracking then
+				isGraveyardTracking = true
+				graveyardBarColor = UnitFactionGroup("player") == "Horde" and "colorHorde" or "colorAlliance"
+				lastWaveTime = 0
+				firstResurrectTime = 0
+				waveResurrectCount = 0
+				GROUP_ROSTER_UPDATE()
+				local _, _, _, _, maxPlayers = GetInstanceInfo()
+				graveyardRequiredPlayers = maxPlayers > 15 and 4 or 2
+				local frameCount = min(ceil(maxPlayers / 4), 10)
+				for i = 1, frameCount do
+					local units = raidUnitGroups[i]
+					raidUnitFrames[i]:RegisterUnitEvent("UNIT_HEALTH", units[1], units[2], units[3], units[4])
+				end
+				if mod.isForever and GetActiveMatchState() < 3 then -- Waiting (1) or StartUp (2)
+					API.RegisterEvent(graveyardOwner, "PVP_MATCH_STATE_CHANGED", PVP_MATCH_STATE_CHANGED)
+				end
+				API.RegisterEvent(graveyardOwner, "AREA_SPIRIT_HEALER_IN_RANGE", AREA_SPIRIT_HEALER_IN_RANGE)
+				API.RegisterEvent(graveyardOwner, "PLAYER_UNGHOST", TriggerWave)
+				API.RegisterEvent(graveyardOwner, "GROUP_ROSTER_UPDATE", GROUP_ROSTER_UPDATE)
+				AREA_SPIRIT_HEALER_IN_RANGE()
+			end
+		end
+
+		function UpdateGraveyardTimerState()
+			if activeGraveyardMod and db.profile.graveyardTimer then
+				EnableGraveyardTracking()
+			else
+				DisableGraveyardTracking()
+			end
+		end
+
+		function API:StartGraveyardTimer()
+			activeGraveyardMod = self
+			UpdateGraveyardTimerState()
+		end
+
+		function API:StopGraveyardTimer()
+			if not activeGraveyardMod then return end
+			DisableGraveyardTracking()
+			activeGraveyardMod = nil
+			graveyardRequiredPlayers = 2
+			graveyardBarColor = nil
 		end
 	end
 

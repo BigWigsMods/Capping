@@ -98,6 +98,8 @@ L.loudQueue = "File d'attente bruyante"
 L.loudQueueDesc = "Lorsque la file d'attente est prête, la notification sonore sera forcée de jouer sur le canal sonore «Principal»."
 L.autoTurnIn = "Rendre les quêtes automatiquement"
 L.autoTurnInDesc = "Rend automatiquement les quêtes d'objets dans les zones telles que la Vallée d'Alterac et A'shran."
+--L.graveyardTimer = "Resurrection Timer"
+--L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 
 --- Profiles
 L.import = "Importer"

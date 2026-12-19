@@ -25,10 +25,12 @@ if isClassic then
 
 	function mod:EnterZone()
 		self:StartZone(classicConfig)
+		self:StartGraveyardTimer()
 	end
 
 	function mod:ExitZone()
 		self:StopZone()
+		self:StopGraveyardTimer()
 	end
 
 	mod:RegisterZone(566)

@@ -21,6 +21,7 @@ L.nodeReset = "%s (Reset)"
 L.flagRespawns = "Flag respawns"
 L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Time Remaining"
+L.resurrection = "Resurrection"
 
 L.hordeGate = "Horde Gate"
 L.allianceGate = "Alliance Gate"

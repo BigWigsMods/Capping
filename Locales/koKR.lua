@@ -21,6 +21,7 @@ L.horde = "호드"
 L.flagRespawns = "깃발 생성"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "남은 시간"
+--L.resurrection = "Resurrection"
 
 L.hordeGate = "호드 관문"
 L.allianceGate = "얼라이언스 관문"

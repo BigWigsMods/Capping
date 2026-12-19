@@ -331,6 +331,7 @@ do
 			prevFinalScoreAlliance, prevFinalScoreHorde = 0, 0
 			self:StartWinCondition(zoneConfig)
 			self:StartFlagCaptures(zoneConfig)
+			self:StartGraveyardTimer()
 			self:RegisterEvent("UPDATE_UI_WIDGET", UpdateScorePrediction)
 		end
 
@@ -340,6 +341,7 @@ do
 			self:StopWinCondition()
 			self:UnregisterEvent("UPDATE_UI_WIDGET")
 			self:StopFlagCaptures()
+			self:StopGraveyardTimer()
 		end
 
 		mod:RegisterZone(529) -- Arathi Basin Classic

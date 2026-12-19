@@ -100,6 +100,8 @@ L.loudQueue = "Loud Queue"
 L.loudQueueDesc = "When the queue is ready the sound notification will be forced to play over the 'Master' sound channel."
 L.autoTurnIn = "Auto Turn-In"
 L.autoTurnInDesc = "Automatically turn in quest items in zones like Alterac Valley and Ashran."
+L.graveyardTimer = "Resurrection Timer"
+L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 
 --- Profiles
 L.import = "Import"

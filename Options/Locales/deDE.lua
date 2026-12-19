@@ -97,6 +97,8 @@ L.loudQueue = "Laute Warteschlange"
 L.loudQueueDesc = "Wenn die Warteschlange bereit ist, wird eine akustische Benachrichtigung, über den 'Haupt'-Tonkanal abgespielt."
 L.autoTurnIn = "Automatisches Abgeben"
 L.autoTurnInDesc = "Gib in Zonen wie dem Alteractal und Ashran automatisch Questgegenstände ab."
+--L.graveyardTimer = "Resurrection Timer"
+--L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 
 --- Profiles
 L.import = "Importieren"

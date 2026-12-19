@@ -669,6 +669,9 @@ do
 			self:StartZone(korrakConfig) -- Korrak's Revenge (WoW 15th)
 		else
 			self:StartZone(avConfig)
+			if not isRetail then
+				self:StartGraveyardTimer()
+			end
 			if isForever then
 				StartBossBuffTracker()
 			end
@@ -688,6 +691,9 @@ do
 	end
 
 	function mod:ExitZone()
+		if not isRetail then
+			self:StopGraveyardTimer()
+		end
 		if isForever then
 			StopBossBuffTracker()
 		elseif isClassic then

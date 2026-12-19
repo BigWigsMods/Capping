@@ -98,6 +98,8 @@ L.loudQueue = "대기열 알림"
 L.loudQueueDesc = "대기열이 준비되면 알림이 '주 음량' 사운드 채널을 통해 강제로 재생됩니다."
 L.autoTurnIn = "자동 반납"
 L.autoTurnInDesc = "알터랙 계곡이나 아쉬란과 같은 지역에서 퀘스트 아이템을 자동으로 반납합니다."
+--L.graveyardTimer = "Resurrection Timer"
+--L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 
 --- Profiles
 L.import = "가져오기"

@@ -98,6 +98,8 @@ L.loudQueue = "隊列就緒提示音"
 L.loudQueueDesc = "當隊列就緒時，使用主聲道播放提示音。"
 --L.autoTurnIn = "Auto Turn-In"
 --L.autoTurnInDesc = "Automatically turn in quest items in zones like Alterac Valley and Ashran."
+--L.graveyardTimer = "Resurrection Timer"
+--L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 
 --- Profiles
 L.import = "匯入"

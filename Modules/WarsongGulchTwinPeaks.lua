@@ -263,6 +263,7 @@ do
 			local hScore = ParseClassicFlagWidget(hordeWidgetID)
 			prevScoreAlliance, prevScoreHorde = aScore, hScore
 			self:RegisterEvent("UPDATE_UI_WIDGET", UPDATE_UI_WIDGET)
+			self:StartGraveyardTimer()
 		end
 
 		function mod:ExitZone()
@@ -270,6 +271,7 @@ do
 			prevScoreAlliance, prevScoreHorde = nil, nil
 			allianceWidgetID, hordeWidgetID, timeWidgetID = nil, nil, nil
 			self:UnregisterEvent("UPDATE_UI_WIDGET")
+			self:StopGraveyardTimer()
 		end
 	end
 end
