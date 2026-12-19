@@ -116,6 +116,7 @@ local defaults = {
 		barOnControl = "INSTANCE_CHAT",
 		barOnAlt = "NONE",
 		autoTurnIn = true,
+		autoRelease = false,
 		graveyardTimer = true,
 		flagCarriers = true,
 		targetFriendlyCarrierKeybind = "",
@@ -125,7 +126,7 @@ local defaults = {
 frame.defaultProfile = defaults.profile
 
 local barFont, barFontFlags, barTexture = nil, nil, nil
-local RefixPosition, UpdateMover, UpdateProfile, NotifyOptions, ApplyBarLayout, UpdateGraveyardTimerState, UpdateFlagCarriersState
+local RefixPosition, UpdateMover, UpdateProfile, NotifyOptions, ApplyBarLayout, UpdateAutoReleaseState, UpdateGraveyardTimerState, UpdateFlagCarriersState
 do
 	local bitband, pcall = bit.band, pcall
 	local defaultProfile = defaults.profile
@@ -636,6 +637,9 @@ do
 			end
 		end
 
+		if UpdateAutoReleaseState then
+			UpdateAutoReleaseState()
+		end
 		if UpdateGraveyardTimerState then
 			UpdateGraveyardTimerState()
 		end
@@ -3545,8 +3549,35 @@ core:RegisterEvent("PLAYER_LOGIN")
 do
 	local prevZone = nil
 	local pendingZone, pendingZoneID = nil, nil
+	local isAutoReleaseRegistered = false
 	local GetInstanceInfo = GetInstanceInfo
 	local GetBattlefieldStatus = GetBattlefieldStatus
+	local GetSelfResurrectOptions = C_DeathInfo.GetSelfResurrectOptions
+	local RepopMe = RepopMe
+
+	local function PLAYER_DEAD()
+		local options = GetSelfResurrectOptions()
+		if options then
+			for i = 1, #options do
+				if options[i].canUse then
+					return
+				end
+			end
+		end
+		RepopMe()
+	end
+
+	function UpdateAutoReleaseState()
+		if prevZone and prevZone ~= "arena" and db.profile.autoRelease then
+			if not isAutoReleaseRegistered then
+				isAutoReleaseRegistered = true
+				core:RegisterEvent("PLAYER_DEAD", PLAYER_DEAD)
+			end
+		elseif isAutoReleaseRegistered then
+			isAutoReleaseRegistered = false
+			core:UnregisterEvent("PLAYER_DEAD")
+		end
+	end
 
 	function core:UPDATE_BATTLEFIELD_STATUS(queueId)
 		if GetBattlefieldStatus(queueId) == "active" then
@@ -3555,6 +3586,7 @@ do
 			pendingZone, pendingZoneID = nil, nil
 			if zoneKey then
 				prevZone = zoneKey
+				UpdateAutoReleaseState()
 				local zoneMod = zoneIds[zoneKey]
 				zoneMod:EnterZone(id)
 				if mod.debug then
@@ -3582,6 +3614,7 @@ do
 		if prevZone then
 			zoneIds[prevZone]:ExitZone()
 			prevZone = nil
+			UpdateAutoReleaseState()
 		end
 	end
 end
