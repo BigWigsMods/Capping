@@ -21,10 +21,10 @@ do
 	local GetIconAndTextWidgetVisualizationInfo = C_UIWidgetManager.GetIconAndTextWidgetVisualizationInfo
 	local format, strmatch, tonumber = string.format, string.match, tonumber
 
-	local function StartFlagResetBar(faction, duration)
+	local function StartFlagResetBar(faction)
 		local isAlliance = faction == "Alliance"
 		local label = format(L.nodeReset, isAlliance and L.allianceFlag or L.hordeFlag)
-		local bar = mod:StartBar(label, duration, isAlliance and ALLIANCE_FLAG_ICON or HORDE_FLAG_ICON, isAlliance and "colorAlliance" or "colorHorde")
+		local bar = mod:StartBar(label, 12, isAlliance and ALLIANCE_FLAG_ICON or HORDE_FLAG_ICON, isAlliance and "colorAlliance" or "colorHorde") -- Reset varies ~10-14s
 		bar:Set("capping:flagreset", faction)
 		bar:Set("capping:englishname", isAlliance and "Alliance Flag (Reset)" or "Horde Flag (Reset)")
 	end
@@ -44,12 +44,14 @@ do
 		local ASSAULT_INTERVAL_SOLO_SECONDS = 15
 
 		local assaultTimer = nil
+		local assaultResetTimer = nil
 		local assaultNextStack = 0
 		local assaultIntervalSeconds = ASSAULT_INTERVAL_NORMAL_SECONDS
 
 		-- Cancel the active assault stack timer and clear its bar.
 		local function StopAssaultTimer()
 			assaultTimer = mod:CancelTimer(assaultTimer)
+			assaultResetTimer = mod:CancelTimer(assaultResetTimer)
 			assaultNextStack = 0
 			mod:StopBarByData("capping:flagassault", true)
 		end
@@ -92,6 +94,7 @@ do
 					mod:StopBarByData("capping:flagreset", faction)
 				end
 				flagStates[faction] = "held"
+				assaultResetTimer = mod:CancelTimer(assaultResetTimer)
 			elseif flagStates[faction] == "held" then
 				flagStates[faction] = "dropping"
 			end
@@ -102,12 +105,12 @@ do
 			local flagState = flagStates[faction]
 			if flagState == "dropping" then
 				flagStates[faction] = "dropped"
-				StartFlagResetBar(faction, 14)
+				StartFlagResetBar(faction)
 			elseif flagState == "dropped" then
 				flagStates[faction] = "base"
 				mod:StopBarByData("capping:flagreset", faction)
-				if flagStates.Horde == "base" and flagStates.Alliance == "base" then
-					StopAssaultTimer()
+				if flagStates.Horde == "base" and flagStates.Alliance == "base" and assaultNextStack > 0 then
+					assaultResetTimer = mod:Timer(1, StopAssaultTimer) -- Delay reset so brief both-at-base transitions don't clear stacks
 				end
 			end
 		end
@@ -268,7 +271,7 @@ do
 			local flagState = flagStates[faction]
 			if flagState == "dropping" then
 				flagStates[faction] = "dropped"
-				StartFlagResetBar(faction, 12)
+				StartFlagResetBar(faction)
 			elseif flagState == "dropped" then
 				-- Classic/Forever uses the same faction channel for returning own flag and picking up enemy flag,
 				-- so defer 1 frame to let a same-tick enemy pickup (widget state == 2) consume this message.
