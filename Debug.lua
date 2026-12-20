@@ -22,6 +22,7 @@ local C_UIWidgetManager_GetObjectiveTrackerWidgetSetID = C_UIWidgetManager.GetOb
 local C_UIWidgetManager_GetPowerBarWidgetSetID = C_UIWidgetManager.GetPowerBarWidgetSetID
 local C_UIWidgetManager_GetAllWidgetsBySetID = C_UIWidgetManager.GetAllWidgetsBySetID
 local C_PvP_GetActiveMatchState = not mod.isClassic and C_PvP.GetActiveMatchState or nil
+local C_PvP_GetActiveBrawlInfo = mod.isRetail and C_PvP.GetActiveBrawlInfo or nil
 local C_EncodingUtil_SerializeCBOR = C_EncodingUtil.SerializeCBOR
 local C_EncodingUtil_CompressString = C_EncodingUtil.CompressString
 local C_EncodingUtil_EncodeBase64 = C_EncodingUtil.EncodeBase64
@@ -29,8 +30,6 @@ local C_EncodingUtil_EncodeBase64 = C_EncodingUtil.EncodeBase64
 local requiredLogs = mod.isRetail and {
 	--[0] = true, -- Log all
 
-	[529] = { brawl = true }, -- Arathi Basin Classic (Brawl)
-	[566] = { brawl = true }, -- Eye of the Storm (Gravity Lapse)
 	[761] = { -- The Battle for Gilneas
 		rated = { widgetID = 1671, verifiedDeltas = { [1] = true, [3] = true } }, -- 3 bases unverified
 	},
@@ -38,13 +37,10 @@ local requiredLogs = mod.isRetail and {
 		solo = { widgetID = 1671, verifiedDeltas = { [3] = true, [6] = true, [10] = true, [20] = true, [100] = true, [125] = true, [150] = true } }, -- 4-base flag cap unverified
 		rated = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [75] = true, [85] = true } }, -- 4-base tick and 3/4-base flag caps unverified
 	},
-	[1105] = { brawl = true }, -- Deepwind Gorge (Deepwind Dunk)
-	[1681] = { brawl = true }, -- Arathi Basin (Snowy Brawl)
 	[2107] = { -- Arathi Basin
 		solo = { widgetID = 1671, verifiedDeltas = { [7] = true, [10] = true, [15] = true, [50] = true } }, -- 5 bases unverified
 		rated = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true } }, -- 4/5 bases unverified
 	},
-	[2177] = { brawl = true }, -- Arathi Basin (Comp Stomp)
 	[2245] = { -- Deepwind Gorge
 		solo = { widgetID = 2074, verifiedDeltas = { [7] = true, [10] = true, [15] = true, [50] = true } }, -- 5 bases unverified
 		rated = { widgetID = 2074, verifiedDeltas = { [2] = true, [3] = true, [4] = true } }, -- 4/5 bases unverified
@@ -58,6 +54,12 @@ local requiredLogs = mod.isRetail and {
 	[726] = { normal = true }, -- Twin Peaks
 	[761] = { normal = true }, -- The Battle for Gilneas
 	[1105] = { normal = true }, -- Deepwind Gorge
+} or {}
+
+local verifiedBrawls = mod.isRetail and {
+	[998] = { -- Temple of Kotmogu
+		[11] = true, -- Deep Six
+	},
 } or {}
 
 local startTime = 0
@@ -549,11 +551,18 @@ end)
 local function StartLogging()
 	if sessionLog then return end
 	local instanceName, _, _, _, maxPlayers, _, _, instanceID = GetInstanceInfo()
-	local activeMode = mod.GetActiveMode()
+	local activeMode, brawlID = mod.GetActiveMode()
 	local logRule = requiredLogs[0]
 	if not logRule then
-		local requiredModes = instanceID and requiredLogs[instanceID]
-		logRule = requiredModes and requiredModes[activeMode]
+		if activeMode == "brawl" then
+			local verified = instanceID and verifiedBrawls[instanceID]
+			if not (verified and brawlID and verified[brawlID]) then
+				logRule = true
+			end
+		else
+			local requiredModes = instanceID and requiredLogs[instanceID]
+			logRule = requiredModes and requiredModes[activeMode]
+		end
 	end
 	if not logRule then return end
 
@@ -571,6 +580,7 @@ local function StartLogging()
 	local locale = GetLocale()
 	local playerFaction = mod.GetPlayerFaction()
 	local initialMatchState = C_PvP_GetActiveMatchState and C_PvP_GetActiveMatchState() or nil
+	local brawlInfo = activeMode == "brawl" and C_PvP_GetActiveBrawlInfo and C_PvP_GetActiveBrawlInfo() or nil
 	local topCenterWidgetSetID = C_UIWidgetManager_GetTopCenterWidgetSetID()
 	local belowMinimapWidgetSetID = C_UIWidgetManager_GetBelowMinimapWidgetSetID()
 	local objectiveTrackerWidgetSetID = C_UIWidgetManager_GetObjectiveTrackerWidgetSetID()
@@ -603,6 +613,7 @@ local function StartLogging()
 		maxPlayers = maxPlayers,
 		uiMapID = currentMapID,
 		mode = activeMode,
+		brawlInfo = brawlInfo,
 		locale = locale,
 		playerFaction = playerFaction,
 		matchState = initialMatchState,

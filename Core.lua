@@ -3464,6 +3464,7 @@ do
 		local IsRatedSoloRBG = C_PvP.IsRatedSoloRBG
 		local IsRatedBattleground = C_PvP.IsRatedBattleground
 		local IsInBrawl = C_PvP.IsInBrawl
+		local GetActiveBrawlInfo = C_PvP.GetActiveBrawlInfo
 		local modeKeys = {
 			normal = true,
 			solo = true,
@@ -3479,7 +3480,8 @@ do
 			elseif IsRatedBattleground() then
 				return "rated"
 			elseif IsInBrawl() then
-				return "brawl"
+				local brawlInfo = GetActiveBrawlInfo()
+				return "brawl", brawlInfo and brawlInfo.brawlID or nil
 			end
 			return "normal"
 		end
@@ -3579,20 +3581,37 @@ do
 		end
 	end
 
+	local function EnterPendingZone()
+		local zoneKey, id = pendingZone, pendingZoneID
+		pendingZone, pendingZoneID = nil, nil
+		if zoneKey then
+			prevZone = zoneKey
+			UpdateAutoReleaseState()
+			local zoneMod = zoneIds[zoneKey]
+			zoneMod:EnterZone(id)
+			if mod.debug then
+				mod.debug.Start()
+			end
+		end
+	end
+
+	function core:PVP_BRAWL_INFO_UPDATED()
+		local _, brawlID = mod.GetActiveMode()
+		if brawlID then
+			self:UnregisterEvent("PVP_BRAWL_INFO_UPDATED")
+			EnterPendingZone()
+		end
+	end
+
 	function core:UPDATE_BATTLEFIELD_STATUS(queueId)
 		if GetBattlefieldStatus(queueId) == "active" then
 			self:UnregisterEvent("UPDATE_BATTLEFIELD_STATUS")
-			local zoneKey, id = pendingZone, pendingZoneID
-			pendingZone, pendingZoneID = nil, nil
-			if zoneKey then
-				prevZone = zoneKey
-				UpdateAutoReleaseState()
-				local zoneMod = zoneIds[zoneKey]
-				zoneMod:EnterZone(id)
-				if mod.debug then
-					mod.debug.Start()
-				end
+			local mode, brawlID = mod.GetActiveMode()
+			if mode == "brawl" and not brawlID then
+				self:RegisterEvent("PVP_BRAWL_INFO_UPDATED")
+				return
 			end
+			EnterPendingZone()
 		end
 	end
 
@@ -3609,6 +3628,9 @@ do
 	function core:PLAYER_LEAVING_WORLD()
 		self:UnregisterEvent("PLAYER_LEAVING_WORLD")
 		self:UnregisterEvent("UPDATE_BATTLEFIELD_STATUS")
+		if mod.isRetail then
+			self:UnregisterEvent("PVP_BRAWL_INFO_UPDATED")
+		end
 		pendingZone, pendingZoneID = nil, nil
 		self:StopAllBars()
 		if prevZone then
