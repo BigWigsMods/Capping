@@ -19,6 +19,8 @@ do
 	local NORMAL_BONUS_TICKS = { [8] = true, [16] = true, [24] = true }
 	local SOLO_ORB_TICKS = { [2] = true, [6] = true, [8] = true }
 	local SOLO_BONUS_TICKS = { [24] = true, [32] = true } -- Omit 8 since Solo center ticks are +8
+	local ALL_ORBS = { 1, 2, 3, 4 }
+	local DEEP_SIX_ORBS = { 1, 4 } -- Deep Six brawl (brawlID 11) only has Green and Orange orbs
 	local HORDE_FACTION = L.horde == "Horde" and "Horde" or "Horde/" .. L.horde
 	local ALLIANCE_FACTION = L.alliance == "Alliance" and "Alliance" or "Alliance/" .. L.alliance
 
@@ -39,6 +41,7 @@ do
 	local fourOrbPending = false
 	local orbStates = {}
 	local orbBars = {}
+	local activeOrbIndices = ALL_ORBS
 	local orbTickPoints = NORMAL_ORB_TICKS
 	local bonusTickPoints = NORMAL_BONUS_TICKS
 
@@ -199,7 +202,8 @@ do
 		local now = GetTime()
 		local newAllianceCount, newHordeCount = 0, 0
 
-		for i = 1, 4 do
+		for index = 1, #activeOrbIndices do
+			local i = activeOrbIndices[index]
 			local leftIcon = info.leftIcons[i]
 			local rightIcon = info.rightIcons[5 - i] -- Horde icons are mirrored (4..1)
 			local newFaction = nil
@@ -237,7 +241,9 @@ do
 	end
 
 	function mod:EnterZone()
-		local isSolo = self:GetActiveMode() == "solo"
+		local mode, brawlID = self:GetActiveMode()
+		local isSolo = mode == "solo"
+		activeOrbIndices = brawlID == 11 and DEEP_SIX_ORBS or ALL_ORBS
 		orbTickPoints = isSolo and SOLO_ORB_TICKS or NORMAL_ORB_TICKS
 		bonusTickPoints = isSolo and SOLO_BONUS_TICKS or NORMAL_BONUS_TICKS
 		self:RegisterEvent("UPDATE_UI_WIDGET", UPDATE_UI_WIDGET)
