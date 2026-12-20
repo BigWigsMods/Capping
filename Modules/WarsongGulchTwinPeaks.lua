@@ -42,6 +42,7 @@ do
 		local MAX_ASSAULT_STACKS = 20
 		local ASSAULT_INTERVAL_NORMAL_SECONDS = 30
 		local ASSAULT_INTERVAL_SOLO_SECONDS = 15
+		local ASSAULT_INTERVAL_DEEP_SIX_SECONDS = 20
 
 		local assaultTimer = nil
 		local assaultResetTimer = nil
@@ -191,7 +192,14 @@ do
 		local retailCarrierConfig = { widgetID = 2 }
 
 		function mod:EnterZone()
-			assaultIntervalSeconds = self:GetActiveMode() == "solo" and ASSAULT_INTERVAL_SOLO_SECONDS or ASSAULT_INTERVAL_NORMAL_SECONDS
+			local mode, brawlID = self:GetActiveMode()
+			if mode == "solo" then
+				assaultIntervalSeconds = ASSAULT_INTERVAL_SOLO_SECONDS
+			elseif brawlID == 11 then -- Brawl: Deep Six
+				assaultIntervalSeconds = ASSAULT_INTERVAL_DEEP_SIX_SECONDS
+			else
+				assaultIntervalSeconds = ASSAULT_INTERVAL_NORMAL_SECONDS
+			end
 			local state = GetActiveMatchState()
 			if state == 1 or state == 2 then -- Enum.PvPMatchState: 1 = Waiting, 2 = StartUp (gates closed, score is 0-0)
 				prevScoreAlliance, prevScoreHorde = 0, 0
