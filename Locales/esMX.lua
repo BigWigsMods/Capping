@@ -23,6 +23,7 @@ L.allianceFlag = "Bandera de la Alianza"
 L.hordeFlag = "Bandera de la Horda"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Tiempo"
+--L.timeElapsed = "Time Elapsed: %s"
 --L.resurrection = "Resurrection"
 --L.carrierOutOfRange = "Out of range - cannot click"
 

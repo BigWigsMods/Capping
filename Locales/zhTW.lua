@@ -23,6 +23,7 @@ L.allianceFlag = "聯盟旗幟"
 L.hordeFlag = "部落旗幟"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "剩餘時間"
+--L.timeElapsed = "Time Elapsed: %s"
 --L.resurrection = "Resurrection"
 --L.carrierOutOfRange = "Out of range - cannot click"
 

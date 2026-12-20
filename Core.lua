@@ -117,6 +117,7 @@ local defaults = {
 		barOnAlt = "NONE",
 		autoTurnIn = true,
 		autoRelease = false,
+		timeElapsed = true,
 		graveyardTimer = true,
 		flagCarriers = true,
 		targetFriendlyCarrierKeybind = "",
@@ -126,7 +127,7 @@ local defaults = {
 frame.defaultProfile = defaults.profile
 
 local barFont, barFontFlags, barTexture = nil, nil, nil
-local RefixPosition, UpdateMover, UpdateProfile, NotifyOptions, ApplyBarLayout, UpdateAutoReleaseState, UpdateGraveyardTimerState, UpdateFlagCarriersState
+local RefixPosition, UpdateMover, UpdateProfile, NotifyOptions, ApplyBarLayout, UpdateAutoReleaseState, UpdateTimeElapsedState, UpdateGraveyardTimerState, UpdateFlagCarriersState
 do
 	local bitband, pcall = bit.band, pcall
 	local defaultProfile = defaults.profile
@@ -639,6 +640,9 @@ do
 
 		if UpdateAutoReleaseState then
 			UpdateAutoReleaseState()
+		end
+		if UpdateTimeElapsedState then
+			UpdateTimeElapsedState()
 		end
 		if UpdateGraveyardTimerState then
 			UpdateGraveyardTimerState()
@@ -3581,12 +3585,155 @@ do
 		end
 	end
 
+	if C_PvP.GetActiveMatchDuration then
+		local GetActiveMatchState = C_PvP.GetActiveMatchState
+		local GetActiveMatchDuration = C_PvP.GetActiveMatchDuration
+		local GetTime = GetTime
+		local UIWidgetTopCenterContainerFrame = UIWidgetTopCenterContainerFrame
+
+		local timeElapsedFrame = CreateFrame("Frame", nil, UIParent)
+		timeElapsedFrame:SetFrameStrata("LOW")
+		timeElapsedFrame:SetSize(1, 1)
+		timeElapsedFrame:SetPoint("TOP", UIWidgetTopCenterContainerFrame, "TOP", 0, -4)
+		timeElapsedFrame:Hide()
+
+		local timeElapsedText = timeElapsedFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		timeElapsedText:SetPoint("TOP")
+		timeElapsedText:SetWordWrap(false)
+
+		local timeElapsedFormatter = C_StringUtil.CreateNumericRuleFormatter()
+		timeElapsedFormatter:SetBreakpoints({
+			{
+				threshold = 0,
+				format = "%d:%02d",
+				components = {
+					{ div = 60, step = 1, rounding = 2 }, -- Enum.NumericRuleFormatRounding.Down = 2
+					{ mod = 60, step = 1, rounding = 2 },
+				},
+			},
+			{
+				threshold = 3600,
+				format = "%d:%02d:%02d",
+				components = {
+					{ div = 3600, step = 1, rounding = 2 },
+					{ div = 60, mod = 60, step = 1, rounding = 2 },
+					{ mod = 60, step = 1, rounding = 2 },
+				},
+			},
+		})
+
+		local timeElapsedFormat = format(L.timeElapsed, "{}")
+		local timeElapsedZeroText = format(L.timeElapsed, "0:00")
+
+		local timeElapsedDuration = C_DurationUtil.CreateDuration()
+		local timeElapsedBinding = C_DurationUtil.CreateDurationTextBinding()
+		timeElapsedBinding:SetFontString(timeElapsedText)
+		timeElapsedBinding:SetTextFormat(timeElapsedFormat, {
+			{ property = 2, formatter = timeElapsedFormatter }, -- Enum.DurationTextBindingProperty.ElapsedDuration = 2
+		})
+		timeElapsedBinding:SetUpdateInterval(0.25)
+		timeElapsedBinding:SetEnabled(false)
+
+		local isTimeElapsedActive = false
+		local lastTimeElapsedOffsetY = -4
+
+		local function UpdateTimeElapsedPosition()
+			if not isTimeElapsedActive or UIWidgetTopCenterContainerFrame.dirtyLayout then return end
+			local containerTop = UIWidgetTopCenterContainerFrame:GetTop()
+			if not containerTop then return end
+			local containerTopScaled = containerTop * UIWidgetTopCenterContainerFrame:GetEffectiveScale()
+			local lowestBottomScaled = nil
+			local widgetFrames = UIWidgetTopCenterContainerFrame.widgetFrames
+			if widgetFrames then
+				for _, widgetFrame in next, widgetFrames do
+					if widgetFrame:IsShown() then
+						local bottom = widgetFrame:GetBottom()
+						if bottom then
+							local bottomScaled = bottom * widgetFrame:GetEffectiveScale()
+							if not lowestBottomScaled or bottomScaled < lowestBottomScaled then
+								lowestBottomScaled = bottomScaled
+							end
+						end
+					end
+				end
+			end
+			local offsetY = lowestBottomScaled and math.floor((lowestBottomScaled - containerTopScaled) / timeElapsedFrame:GetEffectiveScale() - 4 + 0.5) or -4
+			if offsetY ~= lastTimeElapsedOffsetY then
+				lastTimeElapsedOffsetY = offsetY
+				timeElapsedFrame:SetPoint("TOP", UIWidgetTopCenterContainerFrame, "TOP", 0, offsetY)
+			end
+		end
+
+		hooksecurefunc(UIWidgetTopCenterContainerFrame, "ProcessWidget", UpdateTimeElapsedPosition)
+		hooksecurefunc(UIWidgetTopCenterContainerFrame, "UpdateWidgetLayout", UpdateTimeElapsedPosition)
+
+		local function FreezeTimeElapsed(duration)
+			timeElapsedBinding:SetEnabled(false)
+			local formatted = timeElapsedFormatter:FormatNumber(duration)
+			local text = format(L.timeElapsed, formatted)
+			timeElapsedText:SetText(text)
+			timeElapsedFrame:Show()
+		end
+
+		local function PVP_MATCH_COMPLETE(_, duration)
+			core:UnregisterEvent("PVP_MATCH_STATE_CHANGED")
+			core:UnregisterEvent("PVP_MATCH_COMPLETE")
+			FreezeTimeElapsed(duration)
+		end
+
+		local function PVP_MATCH_STATE_CHANGED()
+			local state = GetActiveMatchState()
+			if state == 3 then -- Enum.PvPMatchState.Engaged
+				if not timeElapsedBinding:IsEnabled() then
+					local startTime = GetTime() - GetActiveMatchDuration()
+					timeElapsedDuration:SetTimeFromStart(startTime, 604800) -- 7 days max span so elapsed never expires
+					timeElapsedBinding:SetDuration(timeElapsedDuration)
+					timeElapsedBinding:SetEnabled(true)
+					timeElapsedBinding:UpdateFontString()
+					timeElapsedFrame:Show()
+				end
+			elseif state == 5 then -- Enum.PvPMatchState.Complete
+				core:UnregisterEvent("PVP_MATCH_STATE_CHANGED")
+				local finalDuration = GetActiveMatchDuration()
+				FreezeTimeElapsed(finalDuration)
+			elseif state == 1 or state == 2 then -- Waiting (1) or StartUp (2)
+				timeElapsedBinding:SetEnabled(false)
+				timeElapsedText:SetText(timeElapsedZeroText)
+				timeElapsedFrame:Show()
+			else -- Inactive (0) or PostRound (4)
+				timeElapsedBinding:SetEnabled(false)
+				timeElapsedFrame:Hide()
+			end
+		end
+
+		function UpdateTimeElapsedState()
+			if prevZone and prevZone ~= "arena" and db.profile.timeElapsed then
+				if not isTimeElapsedActive then
+					isTimeElapsedActive = true
+					core:RegisterEvent("PVP_MATCH_STATE_CHANGED", PVP_MATCH_STATE_CHANGED)
+					core:RegisterEvent("PVP_MATCH_COMPLETE", PVP_MATCH_COMPLETE)
+					PVP_MATCH_STATE_CHANGED()
+					UpdateTimeElapsedPosition()
+				end
+			elseif isTimeElapsedActive then
+				isTimeElapsedActive = false
+				core:UnregisterEvent("PVP_MATCH_STATE_CHANGED")
+				core:UnregisterEvent("PVP_MATCH_COMPLETE")
+				timeElapsedBinding:SetEnabled(false)
+				timeElapsedFrame:Hide()
+			end
+		end
+	end
+
 	local function EnterPendingZone()
 		local zoneKey, id = pendingZone, pendingZoneID
 		pendingZone, pendingZoneID = nil, nil
 		if zoneKey then
 			prevZone = zoneKey
 			UpdateAutoReleaseState()
+			if UpdateTimeElapsedState then
+				UpdateTimeElapsedState()
+			end
 			local zoneMod = zoneIds[zoneKey]
 			zoneMod:EnterZone(id)
 			if mod.debug then
@@ -3637,6 +3784,9 @@ do
 			zoneIds[prevZone]:ExitZone()
 			prevZone = nil
 			UpdateAutoReleaseState()
+			if UpdateTimeElapsedState then
+				UpdateTimeElapsedState()
+			end
 		end
 	end
 end

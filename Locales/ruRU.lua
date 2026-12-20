@@ -23,6 +23,7 @@ L.allianceFlag = "Флаг Альянса"
 L.hordeFlag = "Флаг Орды"
 --L.cartsRespawn = "Carts respawn"
 L.timeRemaining = "Осталось"
+--L.timeElapsed = "Time Elapsed: %s"
 --L.resurrection = "Resurrection"
 --L.carrierOutOfRange = "Out of range - cannot click"
 
