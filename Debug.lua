@@ -60,6 +60,9 @@ local verifiedBrawls = mod.isRetail and {
 	[998] = { -- Temple of Kotmogu
 		[11] = true, -- Deep Six
 	},
+	[2106] = { -- Warsong Gulch
+		[11] = true, -- Deep Six
+	},
 } or {}
 
 local startTime = 0
