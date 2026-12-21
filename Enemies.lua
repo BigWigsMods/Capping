@@ -1385,7 +1385,6 @@ local function StopEnemiesTracking()
 end
 
 local function StartEnemiesTracking()
-	StopTestMode()
 	enemyFactionID = mod.GetPlayerFaction() == "Horde" and 1 or 0 -- Enum.PvPFaction.Horde = 0, Alliance = 1
 	isActive = true
 	isHidePending = false
@@ -1556,22 +1555,14 @@ function UpdateTestEnemies()
 			row.healthBar:SetValue(testEnemy.health, 0)
 			row.powerBar:SetValue(testEnemy.power, 0)
 
-			if db.profile.enemiesShowHealthText then
-				if testEnemy.isDead then
-					row.healthText:ClearText()
-					row.healthText:SetText("0%")
-					row.healthText:SetAlpha(1)
-				elseif testEnemy.health < 0.995 then
+			if not testEnemy.isDead and db.profile.enemiesShowHealthText then
+				if testEnemy.health < 0.995 then
 					row.healthText:SetFormattedText("%.0f%%", testEnemy.health * 100)
 					row.healthText:SetAlpha(1)
 				else
 					row.healthText:ClearText()
 					row.healthText:SetAlpha(0)
 				end
-				row.healthText:Show()
-			else
-				row.healthText:ClearText()
-				row.healthText:Hide()
 			end
 
 			row.targetBorder:SetShown(testEnemy.isTarget)
