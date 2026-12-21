@@ -51,7 +51,9 @@ do
 		[29178] = true, -- I want to browse your goods. [Stormpike Quartermaster (12096) - Alliance]
 		[97016] = true, -- I want to browse your goods. [Stormpike Quartermaster (12096) - Alliance] (WoW Forever)
 		[32488] = true, -- How many more supplies are needed to send a ground assault? [Frostwolf Quartermaster (12097) - Horde]
+		[97245] = true, -- How many more supplies are needed to send a ground assault? [Frostwolf Quartermaster (12097) - Horde] (WoW Forever)
 		[32490] = true, -- I want to browse your goods. [Frostwolf Quartermaster (12097) - Horde]
+		[97243] = true, -- I want to browse your goods. [Frostwolf Quartermaster (12097) - Horde] (WoW Forever)
 
 		[31070] = true, -- Where is the Stormpike Quartermaster? [Corporal Noreg Stormpike (13447) - Alliance]
 		[31071] = true, -- Where is the Stormpike Quartermaster? [Corporal Noreg Stormpike (13447) - Alliance]
