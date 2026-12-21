@@ -3040,8 +3040,7 @@ do
 
 	do
 		local ClearOverrideBindings = ClearOverrideBindings
-		local GameTooltip = GameTooltip
-		local GameTooltip_SetDefaultAnchor = GameTooltip_SetDefaultAnchor
+		local hasPing = not mod.isClassic
 		local GetClassColor = C_ClassColor.GetClassColor
 		local InCombatLockdown = InCombatLockdown
 		local RegisterAttributeDriver, UnregisterAttributeDriver = RegisterAttributeDriver, UnregisterAttributeDriver
@@ -3070,8 +3069,10 @@ do
 		local friendlyArenaUnit = nil
 		local friendlyRaidUnit = nil
 
-		if not ClickCastFrames then
-			ClickCastFrames = {}
+		local function HideCarrierTooltip(owner)
+			if tooltip:GetOwner() == owner then
+				tooltip:Hide()
+			end
 		end
 
 		local UpdateCarrierHealth, UpdateCarrierUnit
@@ -3080,16 +3081,22 @@ do
 		for i = 1, 2 do
 			local faction = factionOrder[i]
 			local colorKey = faction == "Alliance" and "colorAlliance" or "colorHorde"
-			local button = CreateFrame("Button", "CappingFlagCarrier" .. faction, UIParent, "SecureUnitButtonTemplate, PingableUnitFrameTemplate")
+			local button = CreateFrame("Button", "CappingFlagCarrier" .. faction, UIParent, "SecureActionButtonTemplate")
 			button:SetFrameStrata("HIGH")
 			button:SetSize(180, 22)
-			button:RegisterForClicks("AnyUp")
+			if hasPing then
+				button:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
+			elseif not mod.isVanilla then
+				button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+			else
+				button:RegisterForClicks("LeftButtonUp")
+			end
+			button:SetAttribute("useOnKeyDown", false)
 			button:SetAttribute("*type1", "target")
 			if not mod.isVanilla then
 				button:SetAttribute("*type2", "focus")
 			end
 			button:Hide()
-			ClickCastFrames[button] = true
 
 			local display = CreateFrame("Frame", nil, UIParent)
 			display:SetFrameStrata("HIGH")
@@ -3097,20 +3104,13 @@ do
 			display:SetSize(180, 22)
 			display:Hide()
 			display:SetScript("OnEnter", function()
-				GameTooltip:SetOwner(display, "ANCHOR_BOTTOM")
-				GameTooltip:SetText(L.carrierOutOfRange, 1, 1, 1)
-				GameTooltip:Show()
+				HideBarTooltip()
+				tooltip:SetOwner(display, "ANCHOR_BOTTOM")
+				tooltip:SetText(L.carrierOutOfRange, 1, 1, 1)
+				tooltip:Show()
 			end)
-			display:SetScript("OnLeave", function()
-				if GameTooltip:IsOwned(display) then
-					GameTooltip:Hide()
-				end
-			end)
-			display:SetScript("OnHide", function()
-				if GameTooltip:IsOwned(display) then
-					GameTooltip:Hide()
-				end
-			end)
+			display:SetScript("OnLeave", HideCarrierTooltip)
+			display:SetScript("OnHide", HideCarrierTooltip)
 			display:EnableMouse(false)
 			display:SetMouseMotionEnabled(true)
 
@@ -3121,25 +3121,35 @@ do
 				local color = db.profile[colorKey]
 				highlight:SetColorTexture(color[1], color[2], color[3], 0.25)
 				highlight:Show()
-				local unit = button:GetAttribute("unit")
-				if unit then
-					GameTooltip_SetDefaultAnchor(GameTooltip, button)
-					if GameTooltip:SetUnit(unit) then
-						GameTooltip:Show()
+				HideBarTooltip()
+				tooltip:SetOwner(button, "ANCHOR_BOTTOM")
+				local carrier = carrierFrames[faction]
+				local className = carrier.className
+				if className then
+					local classColor = carrier.classToken and GetClassColor(carrier.classToken)
+					local r, g, b = 1, 1, 1
+					if classColor then
+						r, g, b = classColor.r, classColor.g, classColor.b
 					end
+					tooltip:SetText(className, r, g, b)
+				end
+				if not mod.isVanilla then
+					tooltip:AddLine(L.enemiesRightClick, 1, 1, 1)
+				end
+				if hasPing then
+					tooltip:AddLine(L.enemiesMiddleClick, 1, 1, 1)
+				end
+				if tooltip:NumLines() > 0 then
+					tooltip:Show()
 				end
 			end)
 			button:SetScript("OnLeave", function()
 				highlight:Hide()
-				if GameTooltip:IsOwned(button) then
-					GameTooltip:FadeOut()
-				end
+				HideCarrierTooltip(button)
 			end)
 			button:SetScript("OnShow", function()
 				display:SetMouseMotionEnabled(false)
-				if GameTooltip:IsOwned(display) then
-					GameTooltip:Hide()
-				end
+				HideCarrierTooltip(display)
 				if isCarrierTracking then
 					if faction == playerTeam and friendlyRaidUnit then
 						display:SetAlpha(1)
@@ -3153,9 +3163,7 @@ do
 			end)
 			button:SetScript("OnHide", function()
 				highlight:Hide()
-				if GameTooltip:IsOwned(button) then
-					GameTooltip:Hide()
-				end
+				HideCarrierTooltip(button)
 				display:SetMouseMotionEnabled(true)
 				if isCarrierTracking then
 					local unit = carrierUnitByFaction[faction]
@@ -3207,6 +3215,8 @@ do
 		local function ClearFactionDisplay(faction)
 			carrierUnitByFaction[faction] = nil
 			local carrier = carrierFrames[faction]
+			carrier.className = nil
+			carrier.classToken = nil
 			carrier.nameText:ClearText()
 			carrier.healthText:ClearText()
 			carrier.display:Hide()
@@ -3298,8 +3308,18 @@ do
 		end
 
 		local function ApplySecureDrivers()
-			RegisterAttributeDriver(carrierFrames[playerTeam].button, "unit", "[@arena1,help] arena1; [@arena2,help] arena2; nil")
-			RegisterAttributeDriver(carrierFrames[enemyTeam].button, "unit", "[@arena1,harm] arena1; [@arena2,harm] arena2; nil")
+			local friendlyButton = carrierFrames[playerTeam].button
+			local enemyButton = carrierFrames[enemyTeam].button
+			RegisterAttributeDriver(friendlyButton, "unit", "[@arena1,help] arena1; [@arena2,help] arena2; nil")
+			RegisterAttributeDriver(enemyButton, "unit", "[@arena1,harm] arena1; [@arena2,harm] arena2; nil")
+			if hasPing then
+				friendlyButton:SetAttribute("*type3", "macro")
+				friendlyButton:SetAttribute("*macrotext3", "/ping [@arena1,help][@arena2,help] 4")
+				friendlyButton:SetAttribute("ping-receiver", true)
+				enemyButton:SetAttribute("*type3", "macro")
+				enemyButton:SetAttribute("*macrotext3", "/ping [@arena1,harm][@arena2,harm] 1")
+				enemyButton:SetAttribute("ping-receiver", true)
+			end
 			RegisterUnitWatch(carrierFrames.Alliance.button)
 			RegisterUnitWatch(carrierFrames.Horde.button)
 		end
@@ -3323,6 +3343,11 @@ do
 				UnregisterUnitWatch(button)
 				UnregisterAttributeDriver(button, "unit")
 				button:SetAttribute("unit", nil)
+				if hasPing then
+					button:SetAttribute("*type3", nil)
+					button:SetAttribute("*macrotext3", nil)
+					button:ClearAttribute("ping-receiver")
+				end
 				button:Hide()
 				button:ClearAllPoints()
 			end
@@ -3418,8 +3443,10 @@ do
 					carrier.nameText:SetText(firstName)
 				end
 			end
-			local _, classFilename = UnitClass(displayUnit)
-			local color = classFilename and GetClassColor(classFilename)
+			local className, classToken = UnitClass(displayUnit)
+			carrier.className = className
+			carrier.classToken = classToken
+			local color = classToken and GetClassColor(classToken)
 			if color then
 				carrier.nameText:SetTextColor(color.r, color.g, color.b)
 			else

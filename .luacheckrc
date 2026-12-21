@@ -13,7 +13,6 @@ globals = {
 	-- Addon
 	"CappingAPI",
 	"CappingFrame",
-	"ClickCastFrames",
 	"LibStub",
 
 	-- WoW (general API)
@@ -47,7 +46,6 @@ globals = {
 	"CompleteQuest",
 	"CreateFrame",
 	"FlashClientIcon",
-	"GameTooltip_SetDefaultAnchor",
 	"GetAreaSpiritHealerTime",
 	"GetBattlefieldArenaFaction",
 	"GetBattlefieldEstimatedWaitTime",
@@ -121,7 +119,6 @@ globals = {
 	-- WoW (global tables)
 	"CLASS_ICON_TCOORDS",
 	"CurveConstants",
-	"GameTooltip",
 	"LOCALIZED_CLASS_NAMES_MALE",
 	"PowerBarColor",
 	"PVPMatchScoreboard",
