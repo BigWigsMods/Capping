@@ -35,6 +35,14 @@ do
 	local function IsAnchorPointDefault() return cap.db.profile.position[5] == defaultProfile.position[5] end
 	local function IsCopyCustomAnchorWidthEnabled() return cap.db.profile.copyCustomAnchorWidth end
 	local function IsFlagCarriersDisabled() return not cap.db.profile.flagCarriers end
+	local function IsEnemiesDisabled() return not cap.db.profile.enemiesEnabled end
+	local function IsEnemiesBorderNone() return not cap.db.profile.enemiesEnabled or cap.db.profile.enemiesBorderName == "None" end
+	local function IsEnemiesBackgroundNone() return not cap.db.profile.enemiesEnabled or cap.db.profile.enemiesBackgroundName == "None" end
+	local function IsEnemiesTargetCountDisabled() return not cap.db.profile.enemiesEnabled or not cap.db.profile.enemiesShowTargetCount end
+	local function IsInBattleground()
+		local _, instanceType = GetInstanceInfo()
+		return instanceType == "pvp"
+	end
 
 	local function GetColor(info)
 		local color = cap.db.profile[info[#info]]
@@ -89,6 +97,30 @@ do
 		end
 		cap.db.profile.position[idx] = value
 		cap.RefixPosition()
+	end
+	local function GetEnemiesPosition(info)
+		return cap.db.profile.enemiesPosition[info.arg]
+	end
+	local function SetEnemiesPosition(info, value)
+		cap.db.profile.enemiesPosition[info.arg] = value
+		cap.RefixEnemiesPosition()
+	end
+	local function SetEnemiesOption(info, value)
+		cap.db.profile[info[#info]] = value
+		cap.UpdateEnemiesProfile()
+	end
+	local function SetEnemiesColor(info, r, g, b, a)
+		local minAlpha = info.arg
+		if minAlpha and a < minAlpha then
+			a = minAlpha
+		end
+		cap.db.profile[info[#info]] = {r, g, b, a}
+		cap.UpdateEnemiesProfile()
+	end
+	local function SetEnemiesMedia(info, value)
+		local list = LibSharedMedia:List(info.arg)
+		cap.db.profile[info[#info]] = list[value]
+		cap.UpdateEnemiesProfile()
 	end
 
 	local sharingVersion = "CAP1"
@@ -248,6 +280,7 @@ do
 				name = L.test,
 				order = 0.2,
 				width = 1,
+				disabled = IsInBattleground,
 				func = function()
 					cap:Test(L)
 				end,
@@ -1059,12 +1092,350 @@ do
 					},
 				},
 			},
+			enemies = {
+				name = L.enemies,
+				order = 7,
+				type = "group",
+				hidden = not cap.UpdateEnemiesProfile,
+				set = SetEnemiesOption,
+				args = {
+					enemiesEnabled = {
+						type = "toggle",
+						name = L.enemiesEnabled,
+						desc = L.enemiesEnabledDesc,
+						order = 1,
+						width = 1.5,
+					},
+					enemiesLock = {
+						type = "toggle",
+						name = L.lock,
+						desc = L.enemiesLockDesc,
+						order = 2,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					sizeHeader = {
+						type = "header",
+						name = L.size,
+						order = 3,
+					},
+					enemiesWidth = {
+						type = "range",
+						name = L.width,
+						order = 4,
+						min = 100,
+						max = 400,
+						step = 1,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesHeight = {
+						type = "range",
+						name = L.height,
+						order = 5,
+						min = 14,
+						max = 60,
+						step = 1,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesSpacing = {
+						type = "range",
+						name = L.spacing,
+						desc = L.spacingDesc,
+						order = 6,
+						min = 0,
+						max = 20,
+						step = 1,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesPowerHeight = {
+						type = "range",
+						name = L.enemiesPowerHeight,
+						desc = L.enemiesPowerHeightDesc,
+						order = 7,
+						min = 0,
+						max = 12,
+						step = 1,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesGrowUp = {
+						type = "toggle",
+						name = L.growUpwards,
+						desc = L.growingUpwardsDesc,
+						order = 8,
+						width = "full",
+						disabled = IsEnemiesDisabled,
+					},
+					appearanceHeader = {
+						type = "header",
+						name = L.bars,
+						order = 9,
+					},
+					enemiesBarTexture = {
+						type = "select",
+						name = L.texture,
+						order = 10,
+						width = 2,
+						values = LibSharedMedia:List(STATUSBAR),
+						itemControl = "DDI-Statusbar",
+						arg = STATUSBAR,
+						get = GetMedia,
+						set = SetEnemiesMedia,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesBackgroundName = {
+						type = "select",
+						name = L.background,
+						order = 11,
+						width = 1.5,
+						values = LibSharedMedia:List(BACKGROUND),
+						arg = BACKGROUND,
+						get = GetMedia,
+						set = SetEnemiesMedia,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesBackgroundColor = {
+						type = "color",
+						name = L.backgroundColor,
+						order = 12,
+						hasAlpha = true,
+						width = 1.5,
+						arg = 0.3,
+						get = GetColor,
+						set = SetEnemiesColor,
+						disabled = IsEnemiesBackgroundNone,
+					},
+					enemiesBorderName = {
+						type = "select",
+						name = L.borderName,
+						order = 13,
+						width = 1.5,
+						values = LibSharedMedia:List(BORDER),
+						arg = BORDER,
+						get = GetMedia,
+						set = SetEnemiesMedia,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesBorderColor = {
+						type = "color",
+						name = L.borderColor,
+						order = 14,
+						hasAlpha = true,
+						width = 1.5,
+						arg = 0.3,
+						get = GetColor,
+						set = SetEnemiesColor,
+						disabled = IsEnemiesBorderNone,
+					},
+					enemiesBorderSize = {
+						type = "range",
+						name = L.borderSize,
+						order = 15,
+						min = 1,
+						max = 32,
+						step = 1,
+						width = 1.5,
+						disabled = IsEnemiesBorderNone,
+					},
+					enemiesBorderOffset = {
+						type = "range",
+						name = L.borderOffset,
+						order = 16,
+						min = 0,
+						max = 32,
+						step = 1,
+						width = 1.5,
+						disabled = IsEnemiesBorderNone,
+					},
+					textHeader = {
+						type = "header",
+						name = L.text,
+						order = 17,
+					},
+					enemiesFont = {
+						type = "select",
+						name = L.font,
+						order = 18,
+						width = 1.5,
+						values = LibSharedMedia:List(FONT),
+						itemControl = "DDI-Font",
+						arg = FONT,
+						get = GetMedia,
+						set = SetEnemiesMedia,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesFontSize = {
+						type = "range",
+						name = L.fontSize,
+						order = 19,
+						min = 8,
+						max = 32,
+						step = 1,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesOutline = {
+						type = "select",
+						name = L.outline,
+						order = 20,
+						width = 1.5,
+						values = {
+							NONE = L.none,
+							OUTLINE = L.thin,
+							THICKOUTLINE = L.thick,
+						},
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesMonochrome = {
+						type = "toggle",
+						name = L.monochrome,
+						desc = L.monochromeDesc,
+						order = 21,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesColorText = {
+						type = "color",
+						name = L.textColor,
+						order = 22,
+						hasAlpha = true,
+						width = 1.5,
+						arg = 0.3,
+						get = GetColor,
+						set = SetEnemiesColor,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesColorTextShadow = {
+						type = "color",
+						name = L.textShadow,
+						order = 23,
+						hasAlpha = true,
+						width = 1.5,
+						get = GetColor,
+						set = SetEnemiesColor,
+						disabled = IsEnemiesDisabled,
+					},
+					indicatorsHeader = {
+						type = "header",
+						name = L.enemiesIndicators,
+						order = 24,
+					},
+					enemiesShowClassIcon = {
+						type = "toggle",
+						name = L.enemiesShowClassIcon,
+						order = 25,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesShowHealthText = {
+						type = "toggle",
+						name = L.enemiesShowHealthText,
+						desc = L.enemiesShowHealthTextDesc,
+						order = 26,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesShowTargetCount = {
+						type = "toggle",
+						name = L.enemiesShowTargetCount,
+						desc = L.enemiesShowTargetCountDesc,
+						order = 27,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesColorTargetCount = {
+						type = "color",
+						name = L.enemiesTargetCountColor,
+						order = 28,
+						hasAlpha = true,
+						width = 1.5,
+						arg = 0.3,
+						get = GetColor,
+						set = SetEnemiesColor,
+						disabled = IsEnemiesTargetCountDisabled,
+					},
+					enemiesShowCarrierIcon = {
+						type = "toggle",
+						name = L.enemiesShowCarrierIcon,
+						desc = L.enemiesShowCarrierIconDesc,
+						order = 29,
+						width = 1.5,
+						disabled = IsEnemiesDisabled,
+					},
+					positionHeader = {
+						type = "header",
+						name = L.positionExact,
+						order = 30,
+					},
+					enemiesPosX = {
+						type = "range",
+						name = L.positionX,
+						desc = L.positionDesc,
+						order = 31,
+						min = -10000,
+						max = 10000,
+						softMin = -1000,
+						softMax = 1000,
+						step = 1,
+						width = 1.5,
+						arg = 3,
+						get = GetEnemiesPosition,
+						set = SetEnemiesPosition,
+						disabled = IsEnemiesDisabled,
+					},
+					enemiesPosY = {
+						type = "range",
+						name = L.positionY,
+						desc = L.positionDesc,
+						order = 32,
+						min = -10000,
+						max = 10000,
+						softMin = -1000,
+						softMax = 1000,
+						step = 1,
+						width = 1.5,
+						arg = 4,
+						get = GetEnemiesPosition,
+						set = SetEnemiesPosition,
+						disabled = IsEnemiesDisabled,
+					},
+					resetSpacer = {
+						type = "description",
+						name = "\n\n",
+						order = 33,
+						width = "full",
+					},
+					resetHeader = {
+						type = "header",
+						name = "",
+						order = 34,
+					},
+					reset = {
+						type = "execute",
+						name = L.reset,
+						desc = L.resetDesc,
+						order = 35,
+						arg = {
+							"enemiesEnabled", "enemiesLock", "enemiesPosition", "enemiesWidth", "enemiesHeight",
+							"enemiesPowerHeight", "enemiesSpacing", "enemiesGrowUp", "enemiesBarTexture",
+							"enemiesBorderName", "enemiesBorderColor", "enemiesBorderSize", "enemiesBorderOffset",
+							"enemiesBackgroundName", "enemiesBackgroundColor", "enemiesFont", "enemiesFontSize",
+							"enemiesOutline", "enemiesMonochrome", "enemiesColorText", "enemiesColorTextShadow",
+							"enemiesColorTargetCount", "enemiesShowClassIcon", "enemiesShowHealthText", "enemiesShowTargetCount", "enemiesShowCarrierIcon",
+						},
+						func = ResetSettings,
+					},
+				},
+			},
 			profiles = {
 				name = profilesName,
 				desc = profilesDesc,
 				type = "group",
 				childGroups = "tab",
-				order = 7,
+				order = 8,
 				args = {
 					general = profileOptions,
 					import = {
@@ -1177,7 +1548,7 @@ do
 		end)
 	end
 
-	function cap.OpenOptions()
+	function cap.OpenOptions(tab)
 		if not configFrame then
 			local f = AceGUI:Create("Frame")
 			configFrame = f
@@ -1209,8 +1580,13 @@ do
 			container:SetAutoAdjustHeight(false)
 			f:AddChild(container)
 
+			if tab then
+				acd:SelectGroup("Capping", tab)
+			end
 			currentlyOpenContainer = container
 			acd:Open("Capping", container)
+		elseif tab then
+			acd:SelectGroup("Capping", tab)
 		end
 	end
 end

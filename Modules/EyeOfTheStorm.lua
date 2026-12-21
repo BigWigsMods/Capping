@@ -1,7 +1,8 @@
 
-local mod, L, isClassic
+local mod, L, core, isClassic
 do
-	local _, core = ...
+	local _, tbl = ...
+	core = tbl
 	mod, L = core:NewMod()
 	isClassic = core.isClassic
 end
@@ -161,6 +162,9 @@ else
 		local config = id == 566 and normalConfig or ratedConfig
 		self:StartZone(config)
 		self:StartFlagCarriers(config)
+		if core.SetDefaultCarrierIcon then
+			core.SetDefaultCarrierIcon(icon, L.enemiesFlagCarrierTooltip)
+		end
 		if id == 566 and self:GetActiveMode() == "brawl" then -- Gravity Lapse brawl
 			self:RegisterEvent("RAID_BOSS_WHISPER")
 		end

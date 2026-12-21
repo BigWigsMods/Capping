@@ -1,7 +1,8 @@
 
-local mod, L, isRetail, isVanilla
+local mod, L, core, isRetail, isVanilla
 do
-	local _, core = ...
+	local _, tbl = ...
+	core = tbl
 	mod, L = core:NewMod()
 	isRetail = core.isRetail
 	isVanilla = core.isVanilla
@@ -32,11 +33,10 @@ do
 		local GetDoubleStatusBarWidgetVisualizationInfo = C_UIWidgetManager.GetDoubleStatusBarWidgetVisualizationInfo
 		local GetDoubleStateIconRowVisualizationInfo = C_UIWidgetManager.GetDoubleStateIconRowVisualizationInfo
 		local GetActiveMatchState = C_PvP.GetActiveMatchState
-		local GetSpellName = C_Spell.GetSpellName
 
-		local FOCUSED_ASSAULT_SPELL_ID = 46392
+		local FOCUSED_ASSAULT_NAME = C_Spell.GetSpellName(46392) -- Focused Assault
 		local FOCUSED_ASSAULT_ICON = 136004
-		local BRUTAL_ASSAULT_SPELL_ID = 46393
+		local BRUTAL_ASSAULT_NAME = C_Spell.GetSpellName(46393) -- Brutal Assault
 		local BRUTAL_ASSAULT_ICON = 136005
 		local BRUTAL_ASSAULT_START_STACK = 6
 		local MAX_ASSAULT_STACKS = 20
@@ -49,21 +49,30 @@ do
 		local assaultNextStack = 0
 		local assaultIntervalSeconds = ASSAULT_INTERVAL_NORMAL_SECONDS
 
+		local function NotifyAssaultCount(stackCount)
+			if core.SetCurrentAssaultCount then
+				local spellName = stackCount > 0 and (stackCount >= BRUTAL_ASSAULT_START_STACK and BRUTAL_ASSAULT_NAME or FOCUSED_ASSAULT_NAME) or nil
+				core.SetCurrentAssaultCount(stackCount, spellName)
+			end
+		end
+
 		-- Cancel the active assault stack timer and clear its bar.
 		local function StopAssaultTimer()
 			assaultTimer = mod:CancelTimer(assaultTimer)
 			assaultResetTimer = mod:CancelTimer(assaultResetTimer)
-			assaultNextStack = 0
+			if assaultNextStack > 0 then
+				assaultNextStack = 0
+				NotifyAssaultCount(0)
+			end
 			mod:StopBarByData("capping:flagassault", true)
 		end
 
 		-- Start an assault bar (paused when duration is nil, used at max stacks and mid-match joins).
 		local function StartAssaultBar(stackCount, duration)
 			local isBrutal = stackCount >= BRUTAL_ASSAULT_START_STACK
-			local spellID = isBrutal and BRUTAL_ASSAULT_SPELL_ID or FOCUSED_ASSAULT_SPELL_ID
 			local englishBaseName = isBrutal and "Brutal Assault" or "Focused Assault"
 			local iconID = isBrutal and BRUTAL_ASSAULT_ICON or FOCUSED_ASSAULT_ICON
-			local spellName = GetSpellName(spellID) or englishBaseName
+			local spellName = isBrutal and BRUTAL_ASSAULT_NAME or FOCUSED_ASSAULT_NAME
 			local label = format("%s (%d)", spellName, stackCount)
 			local englishLabel = format("%s (%d)", englishBaseName, stackCount)
 			mod:StopBarByData("capping:flagassault", true)
@@ -82,7 +91,11 @@ do
 			if assaultNextStack > MAX_ASSAULT_STACKS then
 				assaultNextStack = MAX_ASSAULT_STACKS
 				StartAssaultBar(MAX_ASSAULT_STACKS)
+				NotifyAssaultCount(MAX_ASSAULT_STACKS)
 				return
+			end
+			if assaultNextStack > 1 then
+				NotifyAssaultCount(assaultNextStack - 1)
 			end
 			StartAssaultBar(assaultNextStack, assaultIntervalSeconds)
 			assaultTimer = mod:Timer(assaultIntervalSeconds, StartNextAssaultBar)
@@ -223,6 +236,9 @@ do
 			self:RegisterEvent("CHAT_MSG_BG_SYSTEM_ALLIANCE", CHAT_MSG_BG_SYSTEM_ALLIANCE)
 			self:RegisterEvent("CHAT_MSG_BG_SYSTEM_HORDE", CHAT_MSG_BG_SYSTEM_HORDE)
 			self:StartFlagCarriers(retailCarrierConfig)
+			if core.SetDefaultCarrierIcon then
+				core.SetDefaultCarrierIcon(core.GetPlayerFaction() == "Horde" and HORDE_FLAG_ICON or ALLIANCE_FLAG_ICON, L.enemiesFlagCarrierTooltip)
+			end
 		end
 
 		function mod:ExitZone()
@@ -392,6 +408,9 @@ do
 			self:RegisterEvent("CHAT_MSG_BG_SYSTEM_HORDE", CHAT_MSG_BG_SYSTEM_HORDE)
 			self:StartGraveyardTimer()
 			self:StartFlagCarriers(config)
+			if core.SetDefaultCarrierIcon then
+				core.SetDefaultCarrierIcon(core.GetPlayerFaction() == "Horde" and HORDE_FLAG_ICON or ALLIANCE_FLAG_ICON, L.enemiesFlagCarrierTooltip)
+			end
 		end
 
 		function mod:ExitZone()

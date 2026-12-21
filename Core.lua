@@ -6,6 +6,7 @@
 local addonName, mod = ...
 local frame = CreateFrame("Frame", "CappingFrame", UIParent)
 local tooltip = CreateFrame("GameTooltip", "CappingTooltip", UIParent, "GameTooltipTemplate")
+mod.tooltip = tooltip
 local HideBarTooltip
 local L = mod.L
 mod.isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
@@ -33,6 +34,13 @@ local FONT = LibSharedMedia.MediaType and LibSharedMedia.MediaType.FONT or "font
 local STATUSBAR = LibSharedMedia.MediaType and LibSharedMedia.MediaType.STATUSBAR or "statusbar"
 local BORDER = LibSharedMedia.MediaType and LibSharedMedia.MediaType.BORDER or "border"
 local BACKGROUND = LibSharedMedia.MediaType and LibSharedMedia.MediaType.BACKGROUND or "background"
+LibSharedMedia:Register(FONT, "Noto Sans Medium", "Interface\\AddOns\\Capping\\Media\\NotoSans-Medium.otf", 130) -- 130 = latin + cyrillic
+local defaultFont
+do
+	local loc = GetLocale()
+	local isWest = loc ~= "koKR" and loc ~= "zhCN" and loc ~= "zhTW"
+	defaultFont = isWest and "Noto Sans Medium" or LibSharedMedia:GetDefault(FONT)
+end
 local minBarWidth, minBarHeight, maxBarWidth, maxBarHeight = 120, 10, 550, 100
 frame.minBarWidth = minBarWidth
 frame.maxBarWidth = maxBarWidth
@@ -75,7 +83,7 @@ local defaults = {
 		barTexture = "Blizzard Raid Bar",
 		outline = "NONE",
 		monochrome = false,
-		font = LibSharedMedia:GetDefault(FONT),
+		font = defaultFont,
 		width = 200,
 		height = 20,
 		barHeightOffset = 0,
@@ -122,6 +130,32 @@ local defaults = {
 		flagCarriers = true,
 		targetFriendlyCarrierKeybind = "",
 		targetEnemyCarrierKeybind = "",
+		enemiesEnabled = true,
+		enemiesLock = false,
+		enemiesPosition = {"RIGHT", "RIGHT", -350, 175},
+		enemiesWidth = 175,
+		enemiesHeight = 24,
+		enemiesPowerHeight = 3,
+		enemiesSpacing = 2,
+		enemiesGrowUp = false,
+		enemiesBarTexture = "Blizzard Raid Bar",
+		enemiesBorderName = "None",
+		enemiesBorderColor = {0, 0, 0, 1},
+		enemiesBorderSize = 1,
+		enemiesBorderOffset = 0,
+		enemiesBackgroundName = "Solid",
+		enemiesBackgroundColor = {0, 0, 0, 0.75},
+		enemiesFont = defaultFont,
+		enemiesFontSize = 12,
+		enemiesOutline = "NONE",
+		enemiesMonochrome = false,
+		enemiesColorText = {1, 1, 1, 1},
+		enemiesColorTextShadow = {0, 0, 0, 1},
+		enemiesColorTargetCount = {1, 1, 1, 1},
+		enemiesShowClassIcon = true,
+		enemiesShowHealthText = true,
+		enemiesShowTargetCount = true,
+		enemiesShowCarrierIcon = true,
 	},
 }
 frame.defaultProfile = defaults.profile
@@ -224,6 +258,7 @@ do
 			acr:NotifyChange("Capping")
 		end
 	end
+	mod.NotifyOptions = NotifyOptions
 
 	local function OnAnchorSizeChanged(self, width)
 		if self == activeAnchorFrame then
@@ -310,6 +345,11 @@ do
 		ValidateColor(db.profile.colorHorde, defaultProfile.colorHorde, 0)
 		ValidateColor(db.profile.colorQueue, defaultProfile.colorQueue, 0)
 		ValidateColor(db.profile.colorOther, defaultProfile.colorOther, 0)
+		ValidateColor(db.profile.enemiesBorderColor, defaultProfile.enemiesBorderColor, 0.3)
+		ValidateColor(db.profile.enemiesBackgroundColor, defaultProfile.enemiesBackgroundColor, 0.3)
+		ValidateColor(db.profile.enemiesColorText, defaultProfile.enemiesColorText, 0.3)
+		ValidateColor(db.profile.enemiesColorTextShadow, defaultProfile.enemiesColorTextShadow, 0)
+		ValidateColor(db.profile.enemiesColorTargetCount, defaultProfile.enemiesColorTargetCount, 0.3)
 
 		if db.profile.borderOffset < 0 or db.profile.borderOffset > 32 or math.floor(db.profile.borderOffset+0.5) ~= db.profile.borderOffset then
 			db.profile.borderOffset = defaultProfile.borderOffset
@@ -418,6 +458,48 @@ do
 			end
 		end
 		db.profile.targetEnemyCarrierKeybind = enemyKeybind
+
+		if db.profile.enemiesWidth < 100 or db.profile.enemiesWidth > 400 or math.floor(db.profile.enemiesWidth+0.5) ~= db.profile.enemiesWidth then
+			db.profile.enemiesWidth = defaultProfile.enemiesWidth
+		end
+		if db.profile.enemiesHeight < 14 or db.profile.enemiesHeight > 60 or math.floor(db.profile.enemiesHeight+0.5) ~= db.profile.enemiesHeight then
+			db.profile.enemiesHeight = defaultProfile.enemiesHeight
+		end
+		if db.profile.enemiesPowerHeight < 0 or db.profile.enemiesPowerHeight > 12 or math.floor(db.profile.enemiesPowerHeight+0.5) ~= db.profile.enemiesPowerHeight then
+			db.profile.enemiesPowerHeight = defaultProfile.enemiesPowerHeight
+		end
+		if db.profile.enemiesSpacing < 0 or db.profile.enemiesSpacing > 20 or math.floor(db.profile.enemiesSpacing+0.5) ~= db.profile.enemiesSpacing then
+			db.profile.enemiesSpacing = defaultProfile.enemiesSpacing
+		end
+		if db.profile.enemiesBorderSize < 1 or db.profile.enemiesBorderSize > 32 or math.floor(db.profile.enemiesBorderSize+0.5) ~= db.profile.enemiesBorderSize then
+			db.profile.enemiesBorderSize = defaultProfile.enemiesBorderSize
+		end
+		if db.profile.enemiesBorderOffset < 0 or db.profile.enemiesBorderOffset > 32 or math.floor(db.profile.enemiesBorderOffset+0.5) ~= db.profile.enemiesBorderOffset then
+			db.profile.enemiesBorderOffset = defaultProfile.enemiesBorderOffset
+		end
+		if db.profile.enemiesFontSize < 8 or db.profile.enemiesFontSize > 32 or math.floor(db.profile.enemiesFontSize+0.5) ~= db.profile.enemiesFontSize then
+			db.profile.enemiesFontSize = defaultProfile.enemiesFontSize
+		end
+		if db.profile.enemiesOutline ~= "NONE" and db.profile.enemiesOutline ~= "OUTLINE" and db.profile.enemiesOutline ~= "THICKOUTLINE" then
+			db.profile.enemiesOutline = defaultProfile.enemiesOutline
+		end
+
+		local enemiesPos = db.profile.enemiesPosition
+		if type(enemiesPos[1]) ~= "string" or type(enemiesPos[2]) ~= "string"
+		or type(enemiesPos[3]) ~= "number" or type(enemiesPos[4]) ~= "number"
+		or not IsValidFramePoint(enemiesPos[1]) or not IsValidFramePoint(enemiesPos[2])
+		or enemiesPos[3] < -10000 or enemiesPos[3] > 10000 or enemiesPos[4] < -10000 or enemiesPos[4] > 10000 then
+			db.profile.enemiesPosition = CopyTable(defaultProfile.enemiesPosition)
+		else
+			local ex = math.floor(enemiesPos[3]+0.5)
+			if ex ~= enemiesPos[3] then
+				enemiesPos[3] = ex
+			end
+			local ey = math.floor(enemiesPos[4]+0.5)
+			if ey ~= enemiesPos[4] then
+				enemiesPos[4] = ey
+			end
+		end
 	end
 
 	local function ValidateMediaSettings()
@@ -434,6 +516,20 @@ do
 		end
 		if db.profile.backgroundName ~= "None" and not IsValidMedia(BACKGROUND, db.profile.backgroundName) then
 			db.profile.backgroundName = defaultProfile.backgroundName
+		end
+		if not IsValidMedia(FONT, db.profile.enemiesFont) then
+			db.profile.enemiesFont = defaultProfile.enemiesFont
+		end
+		if not IsValidMedia(STATUSBAR, db.profile.enemiesBarTexture) then
+			db.profile.enemiesBarTexture = defaultProfile.enemiesBarTexture
+		end
+		if db.profile.enemiesBorderName ~= "None" and not IsValidMedia(BORDER, db.profile.enemiesBorderName) then
+			db.profile.enemiesBorderName = defaultProfile.enemiesBorderName -- If the border is suddenly invalid then reset the size and offset also
+			db.profile.enemiesBorderSize = defaultProfile.enemiesBorderSize
+			db.profile.enemiesBorderOffset = defaultProfile.enemiesBorderOffset
+		end
+		if db.profile.enemiesBackgroundName ~= "None" and not IsValidMedia(BACKGROUND, db.profile.enemiesBackgroundName) then
+			db.profile.enemiesBackgroundName = defaultProfile.enemiesBackgroundName
 		end
 	end
 
@@ -649,6 +745,9 @@ do
 		end
 		if UpdateFlagCarriersState then
 			UpdateFlagCarriersState()
+		end
+		if frame.UpdateEnemiesProfile then
+			frame.UpdateEnemiesProfile()
 		end
 
 		frame.UpdateBarClickState()
@@ -3108,8 +3207,8 @@ do
 		local function ClearFactionDisplay(faction)
 			carrierUnitByFaction[faction] = nil
 			local carrier = carrierFrames[faction]
-			carrier.nameText:SetText("")
-			carrier.healthText:SetText("")
+			carrier.nameText:ClearText()
+			carrier.healthText:ClearText()
 			carrier.display:Hide()
 		end
 
@@ -3734,8 +3833,12 @@ do
 			if UpdateTimeElapsedState then
 				UpdateTimeElapsedState()
 			end
+			if frame.EnterEnemiesZone then
+				frame.EnterEnemiesZone()
+			end
 			local zoneMod = zoneIds[zoneKey]
 			zoneMod:EnterZone(id)
+			NotifyOptions()
 			if mod.debug then
 				mod.debug.Start()
 			end
@@ -3787,15 +3890,24 @@ do
 			if UpdateTimeElapsedState then
 				UpdateTimeElapsedState()
 			end
+			if frame.ExitEnemiesZone then
+				frame.ExitEnemiesZone()
+			end
+			NotifyOptions()
 		end
 	end
 end
 
 function core:Test(locale)
+	local _, instanceType = GetInstanceInfo()
+	if instanceType == "pvp" then return end
 	core:StartBar(locale.queueBars, 100, mod.isTBC and 136106 or 236396, "colorQueue") -- Interface/Icons/Spell_nature_timestop or Achievement_BG_winWSG
 	core:StartBar(locale.otherBars, 75, mod.isClassic and 132333 or 1582141, "colorOther") -- Interface/Icons/Ability_warrior_battleshout or Achievement_PVP_Legion03
 	core:StartBar(locale.allianceBars, 45, 132486, "colorAlliance") -- Interface/Icons/INV_BannerPVP_02
 	core:StartBar(locale.hordeBars, 25, 132485, "colorHorde") -- Interface/Icons/INV_BannerPVP_01
+	if frame.TestEnemies then
+		frame.TestEnemies()
+	end
 end
 frame.Test = core.Test
 
@@ -3806,10 +3918,18 @@ frame.Test = core.Test
 do
 	frame:SetSize(db.profile.width, db.profile.height)
 	frame:SetClampedToScreen(true)
+	frame:SetFrameStrata("MEDIUM")
+	frame:SetFixedFrameStrata(true)
+	frame:SetFrameLevel(1)
+	frame:SetFixedFrameLevel(true)
 	frame:Show()
 
 	local mover = CreateFrame("Frame", nil, frame)
 	mover:SetHeight(15)
+	mover:SetFrameStrata("MEDIUM")
+	mover:SetFixedFrameStrata(true)
+	mover:SetFrameLevel(5000)
+	mover:SetFixedFrameLevel(true)
 	mover:EnableMouse(true)
 	mover:RegisterForDrag("LeftButton")
 	frame.mover = mover
@@ -3849,14 +3969,17 @@ do
 			NotifyOptions()
 		end
 	end)
-	local function openOpts()
+	local function openOpts(tab)
 		C_AddOns.EnableAddOn("Capping_Options") -- Make sure it wasn't left disabled for whatever reason
 		C_AddOns.LoadAddOn("Capping_Options")
 		if frame.OpenOptions then
-			frame.OpenOptions()
+			frame.OpenOptions(tab)
 		end
 	end
-	SlashCmdList.Capping = openOpts
+	mod.OpenOptions = openOpts
+	SlashCmdList.Capping = function()
+		openOpts()
+	end
 	SLASH_Capping1 = "/capping"
 	mover:SetScript("OnMouseUp", function(_, btn)
 		if btn == "RightButton" then

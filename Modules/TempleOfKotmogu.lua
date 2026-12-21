@@ -1,7 +1,8 @@
 
-local mod, L
+local mod, L, core
 do
-	local _, core = ...
+	local _, tbl = ...
+	core = tbl
 	mod, L = core:NewMod()
 end
 
@@ -83,6 +84,10 @@ do
 			if orb and orb.stacks and bar then
 				orb.stacks = orb.stacks + 1
 				bar.candyBarDuration:SetFormattedText("%d%%", orb.stacks * 30)
+				if orb.carrierNameFull and core.SetCarrierIcon then
+					local tooltip = format("%s (%d%%)", ORB_NAMES[key], orb.stacks * 30)
+					core.SetCarrierIcon(orb.carrierNameFull, ORB_ICONS[key], tooltip)
+				end
 				signalMap:SignalAt(key, orb.pickupTime + orb.stacks * 15)
 			end
 		end
@@ -96,6 +101,10 @@ do
 		mod:PauseBar(bar, FormatOrbBarChat)
 		bar:Set("capping:kotmoguorb", i)
 		orbBars[i] = bar
+		local oldOrb = orbStates[i]
+		if oldOrb and oldOrb.carrierNameFull and core.SetCarrierIcon then
+			core.SetCarrierIcon(oldOrb.carrierNameFull, nil)
+		end
 		if faction then
 			local orb = { faction = faction, pickupTime = pickupTime }
 			orbStates[i] = orb
@@ -147,10 +156,15 @@ do
 			end
 		end
 		if targetID then
-			orbStates[targetID].carrierNameShort = name
-			orbStates[targetID].carrierNameFull = playerName
+			local orb = orbStates[targetID]
+			orb.carrierNameShort = name
+			orb.carrierNameFull = playerName
 			local label = format("%s: %s", ORB_NAMES[targetID], name)
 			orbBars[targetID]:SetLabel(label)
+			if core.SetCarrierIcon then
+				local tooltip = format("%s (%d%%)", ORB_NAMES[targetID], orb.stacks * 30)
+				core.SetCarrierIcon(playerName, ORB_ICONS[targetID], tooltip)
+			end
 		end
 	end
 
@@ -249,6 +263,9 @@ do
 		self:RegisterEvent("UPDATE_UI_WIDGET", UPDATE_UI_WIDGET)
 		self:RegisterEvent("CHAT_MSG_BG_SYSTEM_ALLIANCE", CHAT_MSG_BG_SYSTEM_ALLIANCE)
 		self:RegisterEvent("CHAT_MSG_BG_SYSTEM_HORDE", CHAT_MSG_BG_SYSTEM_HORDE)
+		if core.SetDefaultCarrierIcon then
+			core.SetDefaultCarrierIcon(ORB_BONUS_ICON, L.enemiesOrbCarrierTooltip)
+		end
 		HandleScoreWidget()
 		HandleOrbsWidget()
 	end

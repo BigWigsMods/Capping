@@ -1,7 +1,8 @@
 
-local mod, L, objectiveMod
+local mod, L, core, objectiveMod
 do
-	local _, core = ...
+	local _, tbl = ...
+	core = tbl
 	mod, L = core:NewMod()
 	objectiveMod = core:NewMod()
 end
@@ -185,6 +186,9 @@ do
 
 	function mod:EnterZone()
 		self:StartZone(zoneConfig)
+		if core.SetDefaultCarrierIcon then
+			core.SetDefaultCarrierIcon(FLAG_ICON, L.enemiesFlagCarrierTooltip)
+		end
 		local state = GetActiveMatchState()
 		crystalCarrier = GetCrystalCarrierFactionName()
 		if state == 1 or state == 2 then

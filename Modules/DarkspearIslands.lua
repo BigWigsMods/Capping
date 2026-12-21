@@ -1,8 +1,9 @@
 
 -- WoW Forever BG only: 4-base domination + central flag capture
-local mod, L
+local mod, L, core
 do
-	local _, core = ...
+	local _, tbl = ...
+	core = tbl
 	mod, L = core:NewMod()
 end
 
@@ -65,6 +66,9 @@ do
 		self:StartZone(zoneConfig)
 		self:StartGraveyardTimer()
 		self:StartFlagCarriers(zoneConfig)
+		if core.SetDefaultCarrierIcon then
+			core.SetDefaultCarrierIcon(icon, L.enemiesFlagCarrierTooltip)
+		end
 	end
 end
 

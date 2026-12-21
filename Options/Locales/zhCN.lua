@@ -112,6 +112,23 @@ L.autoTurnInDesc = "在奥特兰克山谷和阿什兰战场等区域自动上交
 --L.targetEnemyCarrierDesc = "Set a keybind to target the enemy team's flag carrier in capture-the-flag battlegrounds."
 --L.battlegroundFeatures = "Battleground Features"
 
+--- Enemies
+--L.enemies = "Enemies"
+--L.enemiesEnabled = "Enabled"
+--L.enemiesEnabledDesc = "Display clickable enemy player bars in battlegrounds with up to 15 players per team."
+--L.enemiesLockDesc = "Enable the lock to hide the enemies moving anchor, preventing the enemies frame from being moved."
+--L.enemiesPowerHeight = "Power Bar Height"
+--L.enemiesPowerHeightDesc = "Height of the power bar along the bottom edge of each enemy row. Set to 0 to hide it."
+--L.enemiesIndicators = "Indicators"
+--L.enemiesShowClassIcon = "Class Icon"
+--L.enemiesShowHealthText = "Health Percentage"
+--L.enemiesShowHealthTextDesc = "Show right-aligned health percentage text when an enemy is below 100% health."
+--L.enemiesShowTargetCount = "Teammate Target Count"
+--L.enemiesShowTargetCountDesc = "Show how many teammates are currently targeting each enemy."
+--L.enemiesTargetCountColor = "Target Count Color"
+--L.enemiesShowCarrierIcon = "Flag / Orb Icon"
+--L.enemiesShowCarrierIconDesc = "Show an icon when an enemy is carrying a flag or orb."
+
 --- Profiles
 L.import = "导入"
 L.importString = "导入字符串"
