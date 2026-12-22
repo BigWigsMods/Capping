@@ -49,7 +49,6 @@ local TALENT_SPEC_AND_CLASS = TALENT_SPEC_AND_CLASS
 local MAX_ENEMIES = 15
 local OUT_OF_RANGE_ALPHA = 0.55
 local STALE_DATA_TIMEOUT_SECONDS = 10
-local TEST_MODE_DURATION_SECONDS = 100
 local RAID_TARGET_POLL_INTERVAL_SECONDS = 0.5
 local SCORE_FAST_POLL_INTERVAL_SECONDS = 5
 local SCORE_SLOW_POLL_INTERVAL_SECONDS = 15
@@ -130,7 +129,6 @@ local scorePollIntervalSeconds = nil
 local staleDataSignalMap = nil
 local raidTargetSignalMap = nil
 local scoreSignalMap = nil
-local testModeSignalMap = nil
 
 local function SortEnemies(a, b)
 	if a.classToken ~= b.classToken then
@@ -666,6 +664,9 @@ local function ApplyEnemiesLayout()
 		fontFlags = "MONOCHROME"
 	elseif profile.enemiesOutline ~= "NONE" then
 		fontFlags = profile.enemiesOutline
+	end
+	if profile.enemiesSlugRendering then
+		fontFlags = fontFlags and (fontFlags .. ",SLUG") or "SLUG"
 	end
 	local fontPath = LibSharedMedia:Fetch(FONT, profile.enemiesFont)
 	local barTexture = LibSharedMedia:Fetch(STATUSBAR, profile.enemiesBarTexture)
@@ -1326,7 +1327,6 @@ local function HideEnemiesFrame()
 end
 
 local function StopTestMode()
-	testModeSignalMap:CancelAllSignals()
 	if not isTestMode then
 		return
 	end
@@ -1341,7 +1341,6 @@ local function StopTestMode()
 		end
 	end
 end
-testModeSignalMap = C_Timer.NewTimedSignalMap(StopTestMode)
 
 local function StopLiveUpdates()
 	scorePollIntervalSeconds = nil
@@ -1600,8 +1599,8 @@ function frame.TestEnemies()
 	isTestMode = true
 	ApplyEnemiesLayout()
 	UpdateTestEnemies()
-	testModeSignalMap:SignalAfter(1, TEST_MODE_DURATION_SECONDS)
 end
+frame.StopTestEnemies = StopTestMode
 
 function frame.UpdateEnemiesProfile()
 	if db.profile.enemiesEnabled then
@@ -1612,6 +1611,8 @@ function frame.UpdateEnemiesProfile()
 			if isTestMode and not InCombatLockdown() then
 				UpdateTestEnemies()
 			end
+		elseif frame.IsTesting() then
+			frame.TestEnemies()
 		end
 	elseif isActive then
 		StopEnemiesTracking()

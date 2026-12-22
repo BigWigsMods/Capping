@@ -83,6 +83,7 @@ local defaults = {
 		barTexture = "Blizzard Raid Bar",
 		outline = "NONE",
 		monochrome = false,
+		slugRendering = false,
 		font = defaultFont,
 		width = 200,
 		height = 20,
@@ -149,6 +150,7 @@ local defaults = {
 		enemiesFontSize = 12,
 		enemiesOutline = "NONE",
 		enemiesMonochrome = false,
+		enemiesSlugRendering = false,
 		enemiesColorText = {1, 1, 1, 1},
 		enemiesColorTextShadow = {0, 0, 0, 1},
 		enemiesColorTargetCount = {1, 1, 1, 1},
@@ -570,6 +572,9 @@ do
 			barFontFlags = db.profile.outline
 		else
 			barFontFlags = nil
+		end
+		if db.profile.slugRendering then
+			barFontFlags = barFontFlags and (barFontFlags .. ",SLUG") or "SLUG"
 		end
 		barFont = LibSharedMedia:Fetch(FONT, db.profile.font)
 		barTexture = LibSharedMedia:Fetch(STATUSBAR, db.profile.barTexture)
@@ -3895,6 +3900,9 @@ do
 	function core:PLAYER_ENTERING_WORLD()
 		local _, instanceType, _, _, _, _, _, id = GetInstanceInfo()
 		local zoneKey = zoneIds[id] and id or zoneIds[instanceType] and instanceType or nil
+		if instanceType == "pvp" or zoneKey then
+			self:StopTest()
+		end
 		if zoneKey then
 			pendingZone, pendingZoneID = zoneKey, id
 			self:RegisterEvent("PLAYER_LEAVING_WORLD")
@@ -3909,6 +3917,7 @@ do
 			self:UnregisterEvent("PVP_BRAWL_INFO_UPDATED")
 		end
 		pendingZone, pendingZoneID = nil, nil
+		self:StopTest()
 		self:StopAllBars()
 		if prevZone then
 			zoneIds[prevZone]:ExitZone()
@@ -3925,18 +3934,61 @@ do
 	end
 end
 
-function core:Test(locale)
-	local _, instanceType = GetInstanceInfo()
-	if instanceType == "pvp" then return end
-	core:StartBar(locale.queueBars, 100, mod.isTBC and 136106 or 236396, "colorQueue") -- Interface/Icons/Spell_nature_timestop or Achievement_BG_winWSG
-	core:StartBar(locale.otherBars, 75, mod.isClassic and 132333 or 1582141, "colorOther") -- Interface/Icons/Ability_warrior_battleshout or Achievement_PVP_Legion03
-	core:StartBar(locale.allianceBars, 45, 132486, "colorAlliance") -- Interface/Icons/INV_BannerPVP_02
-	core:StartBar(locale.hordeBars, 25, 132485, "colorHorde") -- Interface/Icons/INV_BannerPVP_01
-	if frame.TestEnemies then
-		frame.TestEnemies()
+do
+	local TEST_MODE_DURATION_SECONDS = 100
+	local isTesting = false
+	local testTimer = nil
+
+	local function OnTestTimerExpired()
+		testTimer = nil
+		core:StopTest()
 	end
+
+	function core:IsTesting()
+		return isTesting
+	end
+	frame.IsTesting = core.IsTesting
+
+	function core:StopTest()
+		if testTimer then
+			testTimer:Cancel()
+			testTimer = nil
+		end
+		if not isTesting then
+			return
+		end
+		isTesting = false
+		core:StopBarByData("capping:test", true)
+		if frame.StopTestEnemies then
+			frame.StopTestEnemies()
+		end
+		NotifyOptions()
+	end
+	frame.StopTest = core.StopTest
+
+	function core:Test(locale)
+		local _, instanceType = GetInstanceInfo()
+		if instanceType == "pvp" then return end
+		if testTimer then
+			testTimer:Cancel()
+		end
+		isTesting = true
+		local bar1 = core:StartBar(locale.queueBars, TEST_MODE_DURATION_SECONDS, mod.isTBC and 136106 or 236396, "colorQueue") -- Interface/Icons/Spell_nature_timestop or Achievement_BG_winWSG
+		bar1:Set("capping:test", true)
+		local bar2 = core:StartBar(locale.otherBars, 75, mod.isClassic and 132333 or 1582141, "colorOther") -- Interface/Icons/Ability_warrior_battleshout or Achievement_PVP_Legion03
+		bar2:Set("capping:test", true)
+		local bar3 = core:StartBar(locale.allianceBars, 45, 132486, "colorAlliance") -- Interface/Icons/INV_BannerPVP_02
+		bar3:Set("capping:test", true)
+		local bar4 = core:StartBar(locale.hordeBars, 25, 132485, "colorHorde") -- Interface/Icons/INV_BannerPVP_01
+		bar4:Set("capping:test", true)
+		if frame.TestEnemies then
+			frame.TestEnemies()
+		end
+		testTimer = C_Timer.NewTimer(TEST_MODE_DURATION_SECONDS, OnTestTimerExpired)
+		NotifyOptions()
+	end
+	frame.Test = core.Test
 end
-frame.Test = core.Test
 
 --------------------------------------------------------------------------------
 -- Options
@@ -4010,7 +4062,7 @@ do
 	SLASH_Capping1 = "/capping"
 	mover:SetScript("OnMouseUp", function(_, btn)
 		if btn == "RightButton" then
-			openOpts()
+			openOpts("bars")
 		end
 	end)
 end
