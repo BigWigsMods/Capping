@@ -60,7 +60,7 @@ local verifiedBrawls = mod.isRetail and {
 		[11] = true, -- Deep Six
 	},
 	[1681] = { -- Arathi Basin Winter
-		[5] = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [7] = true } }, -- Arathi Blizzard (5 bases unverified)
+		[5] = true, -- Arathi Blizzard
 	},
 	[2106] = { -- Warsong Gulch
 		[11] = true, -- Deep Six
