@@ -133,10 +133,10 @@ else
 			},
 			baseAssaultFlagCastTimeSeconds = 4,
 			flagCapPointsPerBase = {
-				[1] = 100, -- 1 base: +100
-				[2] = 125, -- 2 bases: +125
-				[3] = 150, -- 3 bases: +150
-				-- 4 bases: unverified
+				100, -- 1 base: +100
+				125, -- 2 bases: +125
+				150, -- 3 bases: +150
+				200, -- 4 bases: +200
 			},
 		},
 		rated = {
