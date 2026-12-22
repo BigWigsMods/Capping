@@ -420,6 +420,15 @@ do
 				baseAssaultFlagCastTimeSeconds = 6,
 			},
 		}
+		local snowyConfig = {
+			-- Arathi Basin Snowy PvP Brawl (map 1681)
+			conflictIcons = conflictIcons,
+			englishNames = poiEnglishNames,
+			widgetID = 1671,
+			basesWidgetID = 1645,
+			totalNumberOfBases = 5,
+			brawl = retailConfig.normal,
+		}
 		-- Various retail Arathi Basin brawls
 		local brawlConfig = {
 			conflictIcons = conflictIcons,
@@ -432,8 +441,8 @@ do
 		}
 
 		function mod:EnterZone(id)
-			-- XXX Validate tick rates/interval for 1681 (Snowy Brawl) and 2177 (Comp Stomp) when available
-			self:StartZone(id == 2107 and retailConfig or brawlConfig)
+			-- XXX Validate tick rates/interval for 529 (Classic Brawl) and 2177 (Comp Stomp) when available
+			self:StartZone(id == 2107 and retailConfig or id == 1681 and snowyConfig or brawlConfig)
 		end
 
 		function mod:ExitZone()

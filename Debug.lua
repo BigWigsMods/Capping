@@ -59,6 +59,9 @@ local verifiedBrawls = mod.isRetail and {
 	[998] = { -- Temple of Kotmogu
 		[11] = true, -- Deep Six
 	},
+	[1681] = { -- Arathi Basin Winter
+		[5] = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [7] = true } }, -- Arathi Blizzard (5 bases unverified)
+	},
 	[2106] = { -- Warsong Gulch
 		[11] = true, -- Deep Six
 	},
@@ -558,8 +561,11 @@ local function StartLogging()
 	if not logRule then
 		if activeMode == "brawl" then
 			local verified = instanceID and verifiedBrawls[instanceID]
-			if not (verified and brawlID and verified[brawlID]) then
+			local brawlRule = verified and brawlID and verified[brawlID]
+			if brawlRule == nil then
 				logRule = true
+			elseif type(brawlRule) == "table" then
+				logRule = brawlRule
 			end
 		else
 			local requiredModes = instanceID and requiredLogs[instanceID]
