@@ -40,6 +40,7 @@ do
 	local function IsEnemiesBorderNone() return not cap.db.profile.enemiesEnabled or cap.db.profile.enemiesBorderName == "None" end
 	local function IsEnemiesBackgroundNone() return not cap.db.profile.enemiesEnabled or cap.db.profile.enemiesBackgroundName == "None" end
 	local function IsEnemiesTargetCountDisabled() return not cap.db.profile.enemiesEnabled or not cap.db.profile.enemiesShowTargetCount end
+	local function IsEnemiesCarrierIconDisabled() return not cap.db.profile.enemiesEnabled or not cap.db.profile.enemiesShowCarrierIcon end
 	local function IsInBattleground()
 		local _, instanceType = GetInstanceInfo()
 		return instanceType == "pvp"
@@ -229,6 +230,10 @@ do
 	local horizontalAlignValues = {
 		LEFT = L.left,
 		CENTER = L.center,
+		RIGHT = L.right,
+	}
+	local sidePositionValues = {
+		LEFT = L.left,
 		RIGHT = L.right,
 	}
 
@@ -1464,21 +1469,37 @@ do
 								name = L.enemiesShowCarrierIcon,
 								desc = L.enemiesShowCarrierIconDesc,
 								order = 3,
-								width = "full",
+								width = 1.5,
 								disabled = IsEnemiesDisabled,
+							},
+							enemiesCarrierIconPosition = {
+								type = "select",
+								name = L.enemiesCarrierIconPosition,
+								order = 4,
+								width = 1.5,
+								values = sidePositionValues,
+								disabled = IsEnemiesCarrierIconDisabled,
 							},
 							enemiesShowTargetCount = {
 								type = "toggle",
 								name = L.enemiesShowTargetCount,
 								desc = L.enemiesShowTargetCountDesc,
-								order = 4,
+								order = 5,
 								width = 1.5,
 								disabled = IsEnemiesDisabled,
+							},
+							enemiesTargetCountPosition = {
+								type = "select",
+								name = L.enemiesTargetCountPosition,
+								order = 6,
+								width = 1.5,
+								values = sidePositionValues,
+								disabled = IsEnemiesTargetCountDisabled,
 							},
 							enemiesColorTargetCount = {
 								type = "color",
 								name = L.enemiesTargetCountColor,
-								order = 5,
+								order = 7,
 								hasAlpha = true,
 								width = 1.5,
 								arg = 0.3,
@@ -1489,21 +1510,21 @@ do
 							resetSpacer = {
 								type = "description",
 								name = "\n\n",
-								order = 6,
+								order = 8,
 								width = "full",
 							},
 							resetHeader = {
 								type = "header",
 								name = "",
-								order = 7,
+								order = 9,
 							},
 							reset = {
 								type = "execute",
 								name = L.reset,
 								desc = L.resetDesc,
-								order = 8,
+								order = 10,
 								disabled = IsEnemiesDisabled,
-								arg = {"enemiesShowClassIcon", "enemiesShowHealthText", "enemiesShowTargetCount", "enemiesColorTargetCount", "enemiesShowCarrierIcon"},
+								arg = {"enemiesShowClassIcon", "enemiesShowHealthText", "enemiesShowCarrierIcon", "enemiesCarrierIconPosition", "enemiesShowTargetCount", "enemiesTargetCountPosition", "enemiesColorTargetCount"},
 								func = ResetSettings,
 							},
 						},

@@ -157,7 +157,9 @@ local defaults = {
 		enemiesShowClassIcon = true,
 		enemiesShowHealthText = true,
 		enemiesShowTargetCount = true,
+		enemiesTargetCountPosition = "RIGHT",
 		enemiesShowCarrierIcon = true,
+		enemiesCarrierIconPosition = "LEFT",
 	},
 }
 frame.defaultProfile = defaults.profile
@@ -484,6 +486,12 @@ do
 		end
 		if db.profile.enemiesOutline ~= "NONE" and db.profile.enemiesOutline ~= "OUTLINE" and db.profile.enemiesOutline ~= "THICKOUTLINE" then
 			db.profile.enemiesOutline = defaultProfile.enemiesOutline
+		end
+		if db.profile.enemiesTargetCountPosition ~= "LEFT" and db.profile.enemiesTargetCountPosition ~= "RIGHT" then
+			db.profile.enemiesTargetCountPosition = defaultProfile.enemiesTargetCountPosition
+		end
+		if db.profile.enemiesCarrierIconPosition ~= "LEFT" and db.profile.enemiesCarrierIconPosition ~= "RIGHT" then
+			db.profile.enemiesCarrierIconPosition = defaultProfile.enemiesCarrierIconPosition
 		end
 
 		local enemiesPos = db.profile.enemiesPosition

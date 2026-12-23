@@ -127,8 +127,10 @@ L.autoTurnInDesc = "Automáticamente entrega objetos de misión en zonas como Va
 --L.enemiesShowTargetCount = "Teammate Target Count"
 --L.enemiesShowTargetCountDesc = "Show how many teammates are currently targeting each enemy."
 --L.enemiesTargetCountColor = "Target Count Color"
+--L.enemiesTargetCountPosition = "Target Count Position"
 --L.enemiesShowCarrierIcon = "Flag / Orb Icon"
 --L.enemiesShowCarrierIconDesc = "Show an icon when an enemy is carrying a flag or orb."
+--L.enemiesCarrierIconPosition = "Flag / Orb Icon Position"
 
 --- Profiles
 L.import = "Importar"

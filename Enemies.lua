@@ -468,6 +468,26 @@ local function ApplyPowerBarColor(row, powerKey)
 	end
 end
 
+local function UpdateRowCarrierAnchor(row)
+	local profile = db.profile
+	local carrierPosition = profile.enemiesCarrierIconPosition
+	row.carrierFrame:ClearAllPoints()
+	if carrierPosition == profile.enemiesTargetCountPosition and row.targetCountFrame:IsShown() then
+		if carrierPosition == "LEFT" then
+			row.carrierFrame:SetPoint("RIGHT", row.targetCountFrame, "LEFT", -4, 0)
+		else
+			row.carrierFrame:SetPoint("LEFT", row.targetCountFrame, "RIGHT", 4, 0)
+		end
+	else
+		local borderOffset = profile.enemiesBorderName ~= "None" and profile.enemiesBorderOffset or 0
+		if carrierPosition == "LEFT" then
+			row.carrierFrame:SetPoint("RIGHT", row, "LEFT", -(borderOffset + 4), 0)
+		else
+			row.carrierFrame:SetPoint("LEFT", row, "RIGHT", borderOffset + 4, 0)
+		end
+	end
+end
+
 local function SetRowCarrierIcon(row, icon, stacks, spellName, tooltipText)
 	if not icon or not db.profile.enemiesShowCarrierIcon then
 		row.carrierFrame.tooltipText = nil
@@ -501,6 +521,7 @@ local function SetRowCarrierIcon(row, icon, stacks, spellName, tooltipText)
 		local iconWidth = row.carrierIcon:GetWidth()
 		row.carrierFrame:SetWidth(iconWidth)
 	end
+	UpdateRowCarrierAnchor(row)
 	row.carrierFrame:Show()
 	if mod.tooltip:GetOwner() == row.carrierFrame then
 		CarrierFrame_OnEnter(row.carrierFrame)
@@ -571,6 +592,9 @@ local function UpdateTargetCountText(enemy)
 		row.targetCountFrame.testTargeters = nil
 		row.targetCountText:ClearText()
 		row.targetCountFrame:Hide()
+	end
+	if row.carrierFrame:IsShown() and db.profile.enemiesCarrierIconPosition == db.profile.enemiesTargetCountPosition then
+		UpdateRowCarrierAnchor(row)
 	end
 end
 
@@ -687,6 +711,8 @@ local function ApplyEnemiesLayout()
 	local isGrowUp = profile.enemiesGrowUp
 	local showClassIcon = profile.enemiesShowClassIcon
 	local showHealthText = profile.enemiesShowHealthText
+	local carrierPosition = profile.enemiesCarrierIconPosition
+	local targetCountPosition = profile.enemiesTargetCountPosition
 	local borderOffset = hasBorder and profile.enemiesBorderOffset or 0
 	local fontSize = profile.enemiesFontSize
 	local textShadow = profile.enemiesColorTextShadow
@@ -808,9 +834,18 @@ local function ApplyEnemiesLayout()
 		end
 
 		row.carrierIcon:SetSize(carrierIconSize, carrierIconSize)
+		row.carrierIcon:ClearAllPoints()
+		row.carrierStackText:ClearAllPoints()
+		if carrierPosition == "LEFT" then
+			row.carrierIcon:SetPoint("RIGHT", row.carrierFrame, "RIGHT", 0, 0)
+			row.carrierStackText:SetPoint("RIGHT", row.carrierIcon, "LEFT", -4, 0)
+			row.carrierStackText:SetJustifyH("RIGHT")
+		else
+			row.carrierIcon:SetPoint("LEFT", row.carrierFrame, "LEFT", 0, 0)
+			row.carrierStackText:SetPoint("LEFT", row.carrierIcon, "RIGHT", 4, 0)
+			row.carrierStackText:SetJustifyH("LEFT")
+		end
 		row.carrierFrame:SetHeight(height)
-		row.carrierFrame:ClearAllPoints()
-		row.carrierFrame:SetPoint("RIGHT", row, "LEFT", -(borderOffset + 4), 0)
 
 		row.carrierStackText:SetFont(fontPath, fontSize, fontFlags)
 		row.carrierStackText:SetTextColor(textColor[1], textColor[2], textColor[3], textColor[4])
@@ -837,13 +872,23 @@ local function ApplyEnemiesLayout()
 		row.targetCountText:SetFont(fontPath, fontSize, fontFlags)
 		row.targetCountText:SetTextColor(targetCountColor[1], targetCountColor[2], targetCountColor[3], targetCountColor[4])
 		row.targetCountText:SetShadowColor(textShadow[1], textShadow[2], textShadow[3], textShadow[4])
+		row.targetCountText:ClearAllPoints()
 		row.targetCountFrame:SetHeight(height)
 		row.targetCountFrame:ClearAllPoints()
-		row.targetCountFrame:SetPoint("LEFT", row, "RIGHT", borderOffset + 4, 0)
+		if targetCountPosition == "LEFT" then
+			row.targetCountFrame:SetPoint("RIGHT", row, "LEFT", -(borderOffset + 4), 0)
+			row.targetCountText:SetPoint("RIGHT", row.targetCountFrame, "RIGHT", 0, 0)
+			row.targetCountText:SetJustifyH("RIGHT")
+		else
+			row.targetCountFrame:SetPoint("LEFT", row, "RIGHT", borderOffset + 4, 0)
+			row.targetCountText:SetPoint("LEFT", row.targetCountFrame, "LEFT", 0, 0)
+			row.targetCountText:SetJustifyH("LEFT")
+		end
 		if row.targetCountFrame:IsShown() then
 			local textWidth = row.targetCountText:GetStringWidth()
 			row.targetCountFrame:SetWidth(textWidth > 14 and textWidth or 14)
 		end
+		UpdateRowCarrierAnchor(row)
 	end
 
 	for i = 1, #enemyList do
