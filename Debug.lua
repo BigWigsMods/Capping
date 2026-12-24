@@ -52,6 +52,7 @@ local requiredLogs = mod.isRetail and {
 	[628] = { normal = true }, -- Isle of Conquest
 	[726] = { normal = true }, -- Twin Peaks
 	[761] = { normal = true }, -- The Battle for Gilneas
+	[998] = { normal = true }, -- Temple of Kotmogu
 	[1105] = { normal = true }, -- Deepwind Gorge
 } or {}
 

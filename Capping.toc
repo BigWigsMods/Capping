@@ -44,8 +44,11 @@ Modules\Gilneas.lua [AllowLoadGameType standard, cata, mists]
 Modules\IsleOfConquest.lua [AllowLoadGameType standard, wrath, cata, mists]
 Modules\QueueTimers.lua
 Modules\Wintergrasp.lua [AllowLoadGameType standard]
+Modules\SeethingShore.lua [AllowLoadGameType standard]
+Modules\SilvershardMines.lua [AllowLoadGameType standard, mists]
 Modules\SlayersRise.lua [AllowLoadGameType standard]
-Modules\TempleOfKotmogu.lua [AllowLoadGameType standard]
+Modules\StrandOfTheAncients.lua [AllowLoadGameType wrath, cata, mists]
+Modules\TempleOfKotmogu.lua [AllowLoadGameType standard, mists]
 Modules\WarsongGulchTwinPeaks.lua
 Modules\DarkspearIslands.lua [ExcludeLoadGameType standard, classic][AllowLoadGameType camelot]
 

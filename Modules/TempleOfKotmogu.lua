@@ -6,6 +6,19 @@ do
 	mod, L = core:NewMod()
 end
 
+if not core.isRetail then
+	function mod:EnterZone()
+		self:StartGraveyardTimer()
+	end
+
+	function mod:ExitZone()
+		self:StopGraveyardTimer()
+	end
+
+	mod:RegisterZone(998)
+	return
+end
+
 do
 	local GetDoubleStatusBarWidgetVisualizationInfo = C_UIWidgetManager.GetDoubleStatusBarWidgetVisualizationInfo
 	local GetDoubleStateIconRowVisualizationInfo = C_UIWidgetManager.GetDoubleStateIconRowVisualizationInfo
