@@ -132,6 +132,10 @@ L.autoTurnInDesc = "알터랙 계곡이나 아쉬란과 같은 지역에서 퀘�
 --L.enemiesShowCarrierIcon = "Flag / Orb Icon"
 --L.enemiesShowCarrierIconDesc = "Show an icon when an enemy is carrying a flag or orb."
 --L.enemiesCarrierIconPosition = "Flag / Orb Icon Position"
+L.enemiesFocusClick = "주시 대상 설정"
+--L.enemiesFocusClickDesc = "Choose which mouse click sets an enemy as your focus target."
+L.enemiesPingClick = "신호"
+--L.enemiesPingClickDesc = "Choose which mouse click pings an enemy."
 
 --- Profiles
 L.import = "가져오기"

@@ -131,6 +131,10 @@ L.autoTurnInDesc = "Gib in Zonen wie dem Alteractal und Ashran automatisch Quest
 --L.enemiesShowCarrierIcon = "Flag / Orb Icon"
 --L.enemiesShowCarrierIconDesc = "Show an icon when an enemy is carrying a flag or orb."
 --L.enemiesCarrierIconPosition = "Flag / Orb Icon Position"
+L.enemiesFocusClick = "Fokus setzen"
+--L.enemiesFocusClickDesc = "Choose which mouse click sets an enemy as your focus target."
+L.enemiesPingClick = "Ping"
+--L.enemiesPingClickDesc = "Choose which mouse click pings an enemy."
 
 --- Profiles
 L.import = "Importieren"

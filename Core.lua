@@ -160,6 +160,8 @@ local defaults = {
 		enemiesTargetCountPosition = "RIGHT",
 		enemiesShowCarrierIcon = true,
 		enemiesCarrierIconPosition = "LEFT",
+		enemiesFocusClick = "RIGHT",
+		enemiesPingClick = "MIDDLE",
 	},
 }
 frame.defaultProfile = defaults.profile
@@ -327,6 +329,14 @@ do
 		RSHIFT = true, RCTRL = true, RALT = true,
 	}
 
+	local validEnemiesClickBindings = {
+		NONE = true,
+		RIGHT = true, MIDDLE = true, BUTTON4 = true, BUTTON5 = true,
+		["SHIFT-LEFT"] = true, ["SHIFT-RIGHT"] = true, ["SHIFT-MIDDLE"] = true, ["SHIFT-BUTTON4"] = true, ["SHIFT-BUTTON5"] = true,
+		["CTRL-LEFT"] = true, ["CTRL-RIGHT"] = true, ["CTRL-MIDDLE"] = true, ["CTRL-BUTTON4"] = true, ["CTRL-BUTTON5"] = true,
+		["ALT-LEFT"] = true, ["ALT-RIGHT"] = true, ["ALT-MIDDLE"] = true, ["ALT-BUTTON4"] = true, ["ALT-BUTTON5"] = true,
+	}
+
 	local function ValidateMainSettings()
 		for k, v in next, db.profile do
 			local defaultType = type(defaultProfile[k])
@@ -492,6 +502,19 @@ do
 		end
 		if db.profile.enemiesCarrierIconPosition ~= "LEFT" and db.profile.enemiesCarrierIconPosition ~= "RIGHT" then
 			db.profile.enemiesCarrierIconPosition = defaultProfile.enemiesCarrierIconPosition
+		end
+		if not validEnemiesClickBindings[db.profile.enemiesFocusClick] then
+			db.profile.enemiesFocusClick = defaultProfile.enemiesFocusClick
+		end
+		if not validEnemiesClickBindings[db.profile.enemiesPingClick] then
+			db.profile.enemiesPingClick = defaultProfile.enemiesPingClick
+		end
+		if db.profile.enemiesFocusClick ~= "NONE" and db.profile.enemiesFocusClick == db.profile.enemiesPingClick then
+			if db.profile.enemiesFocusClick ~= defaultProfile.enemiesPingClick then
+				db.profile.enemiesPingClick = defaultProfile.enemiesPingClick
+			else
+				db.profile.enemiesPingClick = "NONE"
+			end
 		end
 
 		local enemiesPos = db.profile.enemiesPosition

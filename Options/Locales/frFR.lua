@@ -132,6 +132,10 @@ L.autoTurnInDesc = "Rend automatiquement les quêtes d'objets dans les zones tel
 --L.enemiesShowCarrierIcon = "Flag / Orb Icon"
 --L.enemiesShowCarrierIconDesc = "Show an icon when an enemy is carrying a flag or orb."
 --L.enemiesCarrierIconPosition = "Flag / Orb Icon Position"
+L.enemiesFocusClick = "Définir la focalisation"
+--L.enemiesFocusClickDesc = "Choose which mouse click sets an enemy as your focus target."
+L.enemiesPingClick = "Ping"
+--L.enemiesPingClickDesc = "Choose which mouse click pings an enemy."
 
 --- Profiles
 L.import = "Importer"

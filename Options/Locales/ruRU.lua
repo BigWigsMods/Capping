@@ -132,6 +132,10 @@ L.loudQueueDesc = "Когда наступит очередь, звуковое 
 --L.enemiesShowCarrierIcon = "Flag / Orb Icon"
 --L.enemiesShowCarrierIconDesc = "Show an icon when an enemy is carrying a flag or orb."
 --L.enemiesCarrierIconPosition = "Flag / Orb Icon Position"
+L.enemiesFocusClick = "Запомнить цель"
+--L.enemiesFocusClickDesc = "Choose which mouse click sets an enemy as your focus target."
+L.enemiesPingClick = "Отметка"
+--L.enemiesPingClickDesc = "Choose which mouse click pings an enemy."
 
 --- Profiles
 L.import = "Импорт"

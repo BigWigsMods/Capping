@@ -129,6 +129,8 @@ do
 	local excludedFromExport = {
 		targetFriendlyCarrierKeybind = true,
 		targetEnemyCarrierKeybind = true,
+		enemiesFocusClick = true,
+		enemiesPingClick = true,
 	}
 	local importString = ""
 	local importedProfile = nil
@@ -260,6 +262,33 @@ do
 			end
 		end
 		cap.UpdateProfile()
+	end
+
+	local enemiesClickSorting = {
+		"NONE",
+		"RIGHT", "MIDDLE", "BUTTON4", "BUTTON5",
+		"SHIFT-LEFT", "SHIFT-RIGHT", "SHIFT-MIDDLE", "SHIFT-BUTTON4", "SHIFT-BUTTON5",
+		"CTRL-LEFT", "CTRL-RIGHT", "CTRL-MIDDLE", "CTRL-BUTTON4", "CTRL-BUTTON5",
+		"ALT-LEFT", "ALT-RIGHT", "ALT-MIDDLE", "ALT-BUTTON4", "ALT-BUTTON5",
+	}
+	local enemiesClickOptions = { NONE = L.none }
+	if cap.enemiesClickLabels then
+		for k, v in next, cap.enemiesClickLabels do
+			enemiesClickOptions[k] = v
+		end
+	end
+	local function SetEnemiesClickOption(info, value)
+		local optionKey = info[#info]
+		local previousValue = cap.db.profile[optionKey]
+		if value == previousValue then return end
+		if value ~= "NONE" then
+			local otherKey = optionKey == "enemiesFocusClick" and "enemiesPingClick" or "enemiesFocusClick"
+			if cap.db.profile[otherKey] == value then
+				cap.db.profile[otherKey] = previousValue
+			end
+		end
+		cap.db.profile[optionKey] = value
+		cap.UpdateEnemiesProfile()
 	end
 
 	local acOptions = {
@@ -1576,9 +1605,58 @@ do
 							},
 						},
 					},
+					clickableBars = {
+						name = L.clickableBars,
+						order = 5,
+						type = "group",
+						args = {
+							enemiesFocusClick = {
+								type = "select",
+								name = L.enemiesFocusClick,
+								desc = L.enemiesFocusClickDesc,
+								order = 1,
+								width = 1.5,
+								values = enemiesClickOptions,
+								sorting = enemiesClickSorting,
+								set = SetEnemiesClickOption,
+								disabled = IsEnemiesDisabled,
+							},
+							enemiesPingClick = {
+								type = "select",
+								name = L.enemiesPingClick,
+								desc = L.enemiesPingClickDesc,
+								order = 2,
+								width = 1.5,
+								values = enemiesClickOptions,
+								sorting = enemiesClickSorting,
+								set = SetEnemiesClickOption,
+								disabled = IsEnemiesDisabled,
+							},
+							resetSpacer = {
+								type = "description",
+								name = "\n\n",
+								order = 3,
+								width = "full",
+							},
+							resetHeader = {
+								type = "header",
+								name = "",
+								order = 4,
+							},
+							reset = {
+								type = "execute",
+								name = L.reset,
+								desc = L.resetDesc,
+								order = 5,
+								disabled = IsEnemiesDisabled,
+								arg = {"enemiesFocusClick", "enemiesPingClick"},
+								func = ResetSettings,
+							},
+						},
+					},
 					position = {
 						name = L.positionExact,
-						order = 5,
+						order = 6,
 						type = "group",
 						args = {
 							enemiesPosX = {

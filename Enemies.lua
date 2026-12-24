@@ -90,6 +90,51 @@ local ARENA_UNITS = {
 	arena4 = true,
 }
 
+local CLICK_BINDINGS = {
+	RIGHT = { "type2", "macrotext2" },
+	MIDDLE = { "type3", "macrotext3" },
+	BUTTON4 = { "type4", "macrotext4" },
+	BUTTON5 = { "type5", "macrotext5" },
+	["SHIFT-LEFT"] = { "shift-type1", "shift-macrotext1" },
+	["SHIFT-RIGHT"] = { "shift-type2", "shift-macrotext2" },
+	["SHIFT-MIDDLE"] = { "shift-type3", "shift-macrotext3" },
+	["SHIFT-BUTTON4"] = { "shift-type4", "shift-macrotext4" },
+	["SHIFT-BUTTON5"] = { "shift-type5", "shift-macrotext5" },
+	["CTRL-LEFT"] = { "ctrl-type1", "ctrl-macrotext1" },
+	["CTRL-RIGHT"] = { "ctrl-type2", "ctrl-macrotext2" },
+	["CTRL-MIDDLE"] = { "ctrl-type3", "ctrl-macrotext3" },
+	["CTRL-BUTTON4"] = { "ctrl-type4", "ctrl-macrotext4" },
+	["CTRL-BUTTON5"] = { "ctrl-type5", "ctrl-macrotext5" },
+	["ALT-LEFT"] = { "alt-type1", "alt-macrotext1" },
+	["ALT-RIGHT"] = { "alt-type2", "alt-macrotext2" },
+	["ALT-MIDDLE"] = { "alt-type3", "alt-macrotext3" },
+	["ALT-BUTTON4"] = { "alt-type4", "alt-macrotext4" },
+	["ALT-BUTTON5"] = { "alt-type5", "alt-macrotext5" },
+}
+
+local CLICK_LABELS = {
+	RIGHT = L.rightButton,
+	MIDDLE = L.middleButton,
+	BUTTON4 = L.button4,
+	BUTTON5 = L.button5,
+	["SHIFT-LEFT"] = format("%s + %s", L.shiftKey, L.leftButton),
+	["SHIFT-RIGHT"] = format("%s + %s", L.shiftKey, L.rightButton),
+	["SHIFT-MIDDLE"] = format("%s + %s", L.shiftKey, L.middleButton),
+	["SHIFT-BUTTON4"] = format("%s + %s", L.shiftKey, L.button4),
+	["SHIFT-BUTTON5"] = format("%s + %s", L.shiftKey, L.button5),
+	["CTRL-LEFT"] = format("%s + %s", L.ctrlKey, L.leftButton),
+	["CTRL-RIGHT"] = format("%s + %s", L.ctrlKey, L.rightButton),
+	["CTRL-MIDDLE"] = format("%s + %s", L.ctrlKey, L.middleButton),
+	["CTRL-BUTTON4"] = format("%s + %s", L.ctrlKey, L.button4),
+	["CTRL-BUTTON5"] = format("%s + %s", L.ctrlKey, L.button5),
+	["ALT-LEFT"] = format("%s + %s", L.altKey, L.leftButton),
+	["ALT-RIGHT"] = format("%s + %s", L.altKey, L.rightButton),
+	["ALT-MIDDLE"] = format("%s + %s", L.altKey, L.middleButton),
+	["ALT-BUTTON4"] = format("%s + %s", L.altKey, L.button4),
+	["ALT-BUTTON5"] = format("%s + %s", L.altKey, L.button5),
+}
+frame.enemiesClickLabels = CLICK_LABELS
+
 -- Step curve returning 1 below 99.5% HP and 0 at or above 99.5% (rounds to 100%)
 local healthTextAlphaCurve = C_CurveUtil.CreateCurve()
 healthTextAlphaCurve:SetType(1) -- Enum.LuaCurveType.Step
@@ -214,8 +259,14 @@ local function Row_OnEnter(row)
 		local header = isRetail and format(TALENT_SPEC_AND_CLASS, row.talentSpec, className) or className
 		mod.tooltip:SetText(header, r, g, b)
 	end
-	mod.tooltip:AddLine(L.enemiesRightClick, 1, 1, 1)
-	mod.tooltip:AddLine(L.enemiesMiddleClick, 1, 1, 1)
+	local focusLabel = CLICK_LABELS[db.profile.enemiesFocusClick]
+	if focusLabel then
+		mod.tooltip:AddLine(format(L.enemiesFocusTooltip, focusLabel), 1, 1, 1)
+	end
+	local pingLabel = CLICK_LABELS[db.profile.enemiesPingClick]
+	if pingLabel then
+		mod.tooltip:AddLine(format(L.enemiesPingTooltip, pingLabel), 1, 1, 1)
+	end
 	mod.tooltip:Show()
 end
 
@@ -284,7 +335,7 @@ for i = 1, MAX_ENEMIES do
 	local row = CreateFrame("Button", format("CappingEnemyButton%d", i), mainFrame, "SecureActionButtonTemplate")
 	row:SetFrameStrata("LOW")
 	row:SetFrameLevel(3)
-	row:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
+	row:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp", "Button4Up", "Button5Up")
 	row:SetAttribute("useOnKeyDown", false)
 	row:SetScript("OnEnter", Row_OnEnter)
 	row:SetScript("OnLeave", Row_OnLeave)
@@ -466,6 +517,47 @@ local function ApplyPowerBarColor(row, powerKey)
 	else
 		row.powerBar:SetStatusBarColor(0, 0, 1)
 	end
+end
+
+local function ClearRowClicks(row)
+	row:SetAttribute("*type1", nil)
+	row:SetAttribute("*macrotext1", nil)
+	if row.focusClickBinding then
+		row:SetAttribute(row.focusClickBinding[1], nil)
+		row:SetAttribute(row.focusClickBinding[2], nil)
+		row.focusClickBinding = nil
+	end
+	if row.pingClickBinding then
+		row:SetAttribute(row.pingClickBinding[1], nil)
+		row:SetAttribute(row.pingClickBinding[2], nil)
+		row.pingClickBinding = nil
+	end
+	row:ClearAttribute("ping-receiver")
+end
+
+local function SetRowClicks(row, fullName)
+	ClearRowClicks(row)
+	local targetMacro = format("/targetexact %s", fullName)
+	row:SetAttribute("*type1", "macro")
+	row:SetAttribute("*macrotext1", targetMacro)
+
+	local focusBinding = CLICK_BINDINGS[db.profile.enemiesFocusClick]
+	if focusBinding then
+		local focusMacro = format("/cleartarget\n%s\n/focus [@target,exists]\n/targetlasttarget", targetMacro)
+		row:SetAttribute(focusBinding[1], "macro")
+		row:SetAttribute(focusBinding[2], focusMacro)
+		row.focusClickBinding = focusBinding
+	end
+
+	local pingBinding = CLICK_BINDINGS[db.profile.enemiesPingClick]
+	if pingBinding then
+		local pingMacro = format("/cleartarget\n%s\n/ping [@target,exists] 1\n/targetlasttarget", targetMacro)
+		row:SetAttribute(pingBinding[1], "macro")
+		row:SetAttribute(pingBinding[2], pingMacro)
+		row.pingClickBinding = pingBinding
+	end
+
+	row:SetAttribute("ping-receiver", true)
 end
 
 local function UpdateRowCarrierAnchor(row)
@@ -895,6 +987,9 @@ local function ApplyEnemiesLayout()
 		local enemy = enemyList[i]
 		local row = enemy.row
 		if row then
+			if not isLayoutUpdatePending then
+				SetRowClicks(row, enemy.fullName)
+			end
 			ApplyRowClassAndDeadStyle(row, enemy.classToken, enemy.isDead)
 			ApplyPowerBarColor(row, enemy.powerType or DEFAULT_CLASS_POWER[enemy.classToken] or "MANA")
 			SetRowCarrierIcon(row, enemy.carrierIcon, carrierAssaultStacks, carrierAssaultSpellName, enemy.carrierTooltip)
@@ -1079,21 +1174,11 @@ local function UpdateArenaUnit(unit, updateReason)
 	end
 end
 
-local function ClearRowAttributes(row)
-	row:SetAttribute("*type1", nil)
-	row:SetAttribute("*macrotext1", nil)
-	row:SetAttribute("*type2", nil)
-	row:SetAttribute("*macrotext2", nil)
-	row:SetAttribute("*type3", nil)
-	row:SetAttribute("*macrotext3", nil)
-	row:ClearAttribute("ping-receiver")
-end
-
 local function ResetAndHideRow(row)
 	row.classToken = nil
 	row.className = nil
 	row.talentSpec = nil
-	ClearRowAttributes(row)
+	ClearRowClicks(row)
 	row.targetBorder:Hide()
 	row.nameText:ClearText()
 	row.healthText:ClearText()
@@ -1115,16 +1200,7 @@ local function BindEnemyRows()
 		if enemy then
 			local previousRow = enemy.row
 			enemy.row = row
-			local targetMacro = format("/targetexact %s", enemy.fullName)
-			local focusMacro = format("/cleartarget\n%s\n/focus [@target,exists]\n/targetlasttarget", targetMacro)
-			local pingMacro = format("/cleartarget\n%s\n/ping [@target,exists] 1\n/targetlasttarget", targetMacro)
-			row:SetAttribute("*type1", "macro")
-			row:SetAttribute("*macrotext1", targetMacro)
-			row:SetAttribute("*type2", "macro")
-			row:SetAttribute("*macrotext2", focusMacro)
-			row:SetAttribute("*type3", "macro")
-			row:SetAttribute("*macrotext3", pingMacro)
-			row:SetAttribute("ping-receiver", true)
+			SetRowClicks(row, enemy.fullName)
 			row.nameText:SetText(enemy.fullName)
 			row.classToken = enemy.classToken
 			row.className = enemy.className
@@ -1591,7 +1667,7 @@ function UpdateTestEnemies()
 			row.classToken = testEnemy.classToken
 			row.className = testEnemy.className
 			row.talentSpec = testEnemy.talentSpec
-			ClearRowAttributes(row)
+			ClearRowClicks(row)
 
 			row.nameText:SetText(testEnemy.name)
 			ApplyRowClassAndDeadStyle(row, testEnemy.classToken, testEnemy.isDead)
