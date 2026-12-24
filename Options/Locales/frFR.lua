@@ -26,6 +26,7 @@ L.keepAspectRatio = "Conserver les proportions"
 L.keepAspectRatioDesc = "Conserve les proportions des icônes 1:1 au lieu de l'étirer afin de convenir à la taille du cadre."
 L.startTest = "Démarrer le test"
 L.stopTest = "Arrêter le test"
+L.enabled = "Activé"
 L.lock = "Verrouiller"
 L.lockDesc = "Active le verrou afin de cacher la barre permettant de déplacer l'ancre, empêchant les barres d'être déplacées."
 L.font = "Police"
@@ -103,8 +104,6 @@ L.autoTurnIn = "Rendre les quêtes automatiquement"
 L.autoTurnInDesc = "Rend automatiquement les quêtes d'objets dans les zones telles que la Vallée d'Alterac et A'shran."
 --L.autoRelease = "Auto Release Spirit"
 --L.autoReleaseDesc = "Automatically release spirit when you die in a battleground (unless you have a self-resurrection available)."
---L.timeElapsed = "Time Elapsed"
---L.timeElapsedDesc = "Display the match time elapsed below the top battleground score display."
 --L.graveyardTimer = "Resurrection Timer"
 --L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 --L.flagCarriers = "Flag Carriers"
@@ -116,7 +115,6 @@ L.autoTurnInDesc = "Rend automatiquement les quêtes d'objets dans les zones tel
 
 --- Enemies
 --L.enemies = "Enemies"
---L.enemiesEnabled = "Enabled"
 --L.enemiesEnabledDesc = "Display clickable enemy player bars in battlegrounds with up to 15 players per team."
 --L.enemiesLockDesc = "Enable the lock to hide the enemies moving anchor, preventing the enemies frame from being moved."
 --L.enemiesPowerHeight = "Power Bar Height"
@@ -136,6 +134,10 @@ L.enemiesFocusClick = "Définir la focalisation"
 --L.enemiesFocusClickDesc = "Choose which mouse click sets an enemy as your focus target."
 L.enemiesPingClick = "Ping"
 --L.enemiesPingClickDesc = "Choose which mouse click pings an enemy."
+
+--- Time Elapsed
+--L.timeElapsed = "Time Elapsed"
+--L.timeElapsedDesc = "Display the match time elapsed below the top battleground score display."
 
 --- Profiles
 L.import = "Importer"

@@ -26,6 +26,7 @@ L.keepAspectRatio = "Сохранять соотношение сторон"
 L.keepAspectRatioDesc = "Сохранять соотношение сторон иконки 1:1 вместо растягивания по панели."
 L.startTest = "Начать тест"
 L.stopTest = "Остановить тест"
+L.enabled = "Включено"
 L.lock = "Закреплен"
 --L.lockDesc = "Enable the lock to hide the bar moving anchor, preventing the bars from being moved."
 L.font = "Шрифт"
@@ -103,8 +104,6 @@ L.loudQueueDesc = "Когда наступит очередь, звуковое 
 --L.autoTurnInDesc = "Automatically turn in quest items in zones like Alterac Valley and Ashran."
 --L.autoRelease = "Auto Release Spirit"
 --L.autoReleaseDesc = "Automatically release spirit when you die in a battleground (unless you have a self-resurrection available)."
---L.timeElapsed = "Time Elapsed"
---L.timeElapsedDesc = "Display the match time elapsed below the top battleground score display."
 --L.graveyardTimer = "Resurrection Timer"
 --L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 --L.flagCarriers = "Flag Carriers"
@@ -116,7 +115,6 @@ L.loudQueueDesc = "Когда наступит очередь, звуковое 
 
 --- Enemies
 --L.enemies = "Enemies"
---L.enemiesEnabled = "Enabled"
 --L.enemiesEnabledDesc = "Display clickable enemy player bars in battlegrounds with up to 15 players per team."
 --L.enemiesLockDesc = "Enable the lock to hide the enemies moving anchor, preventing the enemies frame from being moved."
 --L.enemiesPowerHeight = "Power Bar Height"
@@ -136,6 +134,10 @@ L.enemiesFocusClick = "Запомнить цель"
 --L.enemiesFocusClickDesc = "Choose which mouse click sets an enemy as your focus target."
 L.enemiesPingClick = "Отметка"
 --L.enemiesPingClickDesc = "Choose which mouse click pings an enemy."
+
+--- Time Elapsed
+--L.timeElapsed = "Time Elapsed"
+--L.timeElapsedDesc = "Display the match time elapsed below the top battleground score display."
 
 --- Profiles
 L.import = "Импорт"

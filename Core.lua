@@ -126,7 +126,6 @@ local defaults = {
 		barOnAlt = "NONE",
 		autoTurnIn = true,
 		autoRelease = false,
-		timeElapsed = true,
 		graveyardTimer = true,
 		flagCarriers = true,
 		targetFriendlyCarrierKeybind = "",
@@ -162,6 +161,16 @@ local defaults = {
 		enemiesCarrierIconPosition = "LEFT",
 		enemiesFocusClick = "RIGHT",
 		enemiesPingClick = "MIDDLE",
+		timeElapsed = true,
+		timeElapsedFont = defaultFont,
+		timeElapsedFontSize = 12,
+		timeElapsedOutline = "NONE",
+		timeElapsedMonochrome = false,
+		timeElapsedSlugRendering = false,
+		timeElapsedColorText = {1, 1, 1, 1},
+		timeElapsedColorTextShadow = {0, 0, 0, 1},
+		timeElapsedOffsetX = 0,
+		timeElapsedOffsetY = -4,
 	},
 }
 frame.defaultProfile = defaults.profile
@@ -364,6 +373,8 @@ do
 		ValidateColor(db.profile.enemiesColorText, defaultProfile.enemiesColorText, 0.3)
 		ValidateColor(db.profile.enemiesColorTextShadow, defaultProfile.enemiesColorTextShadow, 0)
 		ValidateColor(db.profile.enemiesColorTargetCount, defaultProfile.enemiesColorTargetCount, 0.3)
+		ValidateColor(db.profile.timeElapsedColorText, defaultProfile.timeElapsedColorText, 0.3)
+		ValidateColor(db.profile.timeElapsedColorTextShadow, defaultProfile.timeElapsedColorTextShadow, 0)
 
 		if db.profile.borderOffset < 0 or db.profile.borderOffset > 32 or math.floor(db.profile.borderOffset+0.5) ~= db.profile.borderOffset then
 			db.profile.borderOffset = defaultProfile.borderOffset
@@ -533,6 +544,19 @@ do
 				enemiesPos[4] = ey
 			end
 		end
+
+		if db.profile.timeElapsedFontSize < 8 or db.profile.timeElapsedFontSize > 200 or math.floor(db.profile.timeElapsedFontSize+0.5) ~= db.profile.timeElapsedFontSize then
+			db.profile.timeElapsedFontSize = defaultProfile.timeElapsedFontSize
+		end
+		if db.profile.timeElapsedOutline ~= "NONE" and db.profile.timeElapsedOutline ~= "OUTLINE" and db.profile.timeElapsedOutline ~= "THICKOUTLINE" then
+			db.profile.timeElapsedOutline = defaultProfile.timeElapsedOutline
+		end
+		if db.profile.timeElapsedOffsetX < -10000 or db.profile.timeElapsedOffsetX > 10000 or math.floor(db.profile.timeElapsedOffsetX+0.5) ~= db.profile.timeElapsedOffsetX then
+			db.profile.timeElapsedOffsetX = defaultProfile.timeElapsedOffsetX
+		end
+		if db.profile.timeElapsedOffsetY < -10000 or db.profile.timeElapsedOffsetY > 0 or math.floor(db.profile.timeElapsedOffsetY+0.5) ~= db.profile.timeElapsedOffsetY then
+			db.profile.timeElapsedOffsetY = defaultProfile.timeElapsedOffsetY
+		end
 	end
 
 	local function ValidateMediaSettings()
@@ -563,6 +587,9 @@ do
 		end
 		if db.profile.enemiesBackgroundName ~= "None" and not IsValidMedia(BACKGROUND, db.profile.enemiesBackgroundName) then
 			db.profile.enemiesBackgroundName = defaultProfile.enemiesBackgroundName
+		end
+		if not IsValidMedia(FONT, db.profile.timeElapsedFont) then
+			db.profile.timeElapsedFont = defaultProfile.timeElapsedFont
 		end
 	end
 
@@ -3753,6 +3780,23 @@ do
 		local GetTime = GetTime
 		local UIWidgetTopCenterContainerFrame = UIWidgetTopCenterContainerFrame
 
+		local mockWidgetBox = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+		mockWidgetBox:Hide()
+		mockWidgetBox:SetSize(240, 85)
+		mockWidgetBox:SetPoint("TOP", UIWidgetTopCenterContainerFrame, "TOP", 0, 0)
+		mockWidgetBox:SetFrameStrata("LOW")
+		mockWidgetBox:SetBackdrop({
+			bgFile = "Interface\\Buttons\\WHITE8X8",
+			edgeFile = "Interface\\Buttons\\WHITE8X8",
+			edgeSize = 2,
+		})
+		mockWidgetBox:SetBackdropColor(0, 0, 0, 0.4)
+		mockWidgetBox:SetBackdropBorderColor(1, 1, 1, 0.5)
+
+		local mockWidgetText = mockWidgetBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		mockWidgetText:SetPoint("CENTER")
+		mockWidgetText:SetText(L.timeElapsedTestWidget)
+
 		local timeElapsedFrame = CreateFrame("Frame", nil, UIParent)
 		timeElapsedFrame:SetFrameStrata("LOW")
 		timeElapsedFrame:SetSize(1, 1)
@@ -3762,6 +3806,27 @@ do
 		local timeElapsedText = timeElapsedFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 		timeElapsedText:SetPoint("TOP")
 		timeElapsedText:SetWordWrap(false)
+		timeElapsedText:SetShadowOffset(1, -1)
+
+		local function ApplyTimeElapsedStyle()
+			local fontFlags
+			if db.profile.timeElapsedMonochrome and db.profile.timeElapsedOutline ~= "NONE" then
+				fontFlags = "MONOCHROME," .. db.profile.timeElapsedOutline
+			elseif db.profile.timeElapsedMonochrome then
+				fontFlags = "MONOCHROME"
+			elseif db.profile.timeElapsedOutline ~= "NONE" then
+				fontFlags = db.profile.timeElapsedOutline
+			end
+			if db.profile.timeElapsedSlugRendering then
+				fontFlags = fontFlags and (fontFlags .. ",SLUG") or "SLUG"
+			end
+			local fontPath = LibSharedMedia:Fetch(FONT, db.profile.timeElapsedFont)
+			timeElapsedText:SetFont(fontPath, db.profile.timeElapsedFontSize, fontFlags)
+			local textColor = db.profile.timeElapsedColorText
+			timeElapsedText:SetTextColor(textColor[1], textColor[2], textColor[3], textColor[4])
+			local shadowColor = db.profile.timeElapsedColorTextShadow
+			timeElapsedText:SetShadowColor(shadowColor[1], shadowColor[2], shadowColor[3], shadowColor[4])
+		end
 
 		local timeElapsedFormatter = C_StringUtil.CreateNumericRuleFormatter()
 		timeElapsedFormatter:SetBreakpoints({
@@ -3797,9 +3862,24 @@ do
 		timeElapsedBinding:SetEnabled(false)
 
 		local isTimeElapsedActive = false
-		local lastTimeElapsedOffsetY = -4
+		local isTimeElapsedTesting = false
+		local lastTimeElapsedAnchor = nil
+		local lastTimeElapsedOffsetX = nil
+		local lastTimeElapsedOffsetY = nil
 
 		local function UpdateTimeElapsedPosition()
+			if isTimeElapsedTesting then
+				local offsetX = db.profile.timeElapsedOffsetX
+				local offsetY = db.profile.timeElapsedOffsetY
+				if lastTimeElapsedAnchor ~= mockWidgetBox or offsetX ~= lastTimeElapsedOffsetX or offsetY ~= lastTimeElapsedOffsetY then
+					lastTimeElapsedAnchor = mockWidgetBox
+					lastTimeElapsedOffsetX = offsetX
+					lastTimeElapsedOffsetY = offsetY
+					timeElapsedFrame:ClearAllPoints()
+					timeElapsedFrame:SetPoint("TOP", mockWidgetBox, "BOTTOM", offsetX, offsetY)
+				end
+				return
+			end
 			if not isTimeElapsedActive or UIWidgetTopCenterContainerFrame.dirtyLayout then return end
 			local containerTop = UIWidgetTopCenterContainerFrame:GetTop()
 			if not containerTop then return end
@@ -3819,12 +3899,18 @@ do
 					end
 				end
 			end
-			local offsetY = lowestBottomScaled and math.floor((lowestBottomScaled - containerTopScaled) / timeElapsedFrame:GetEffectiveScale() - 4 + 0.5) or -4
-			if offsetY ~= lastTimeElapsedOffsetY then
+			local baseOffsetY = lowestBottomScaled and math.floor((lowestBottomScaled - containerTopScaled) / timeElapsedFrame:GetEffectiveScale() + 0.5) or 0
+			local offsetX = db.profile.timeElapsedOffsetX
+			local offsetY = baseOffsetY + db.profile.timeElapsedOffsetY
+			if lastTimeElapsedAnchor ~= UIWidgetTopCenterContainerFrame or offsetX ~= lastTimeElapsedOffsetX or offsetY ~= lastTimeElapsedOffsetY then
+				lastTimeElapsedAnchor = UIWidgetTopCenterContainerFrame
+				lastTimeElapsedOffsetX = offsetX
 				lastTimeElapsedOffsetY = offsetY
-				timeElapsedFrame:SetPoint("TOP", UIWidgetTopCenterContainerFrame, "TOP", 0, offsetY)
+				timeElapsedFrame:ClearAllPoints()
+				timeElapsedFrame:SetPoint("TOP", UIWidgetTopCenterContainerFrame, "TOP", offsetX, offsetY)
 			end
 		end
+		frame.UpdateTimeElapsedPosition = UpdateTimeElapsedPosition
 
 		hooksecurefunc(UIWidgetTopCenterContainerFrame, "ProcessWidget", UpdateTimeElapsedPosition)
 		hooksecurefunc(UIWidgetTopCenterContainerFrame, "UpdateWidgetLayout", UpdateTimeElapsedPosition)
@@ -3864,27 +3950,76 @@ do
 				timeElapsedFrame:Show()
 			else -- Inactive (0) or PostRound (4)
 				timeElapsedBinding:SetEnabled(false)
+				timeElapsedText:ClearText()
 				timeElapsedFrame:Hide()
 			end
 		end
 
+		local function TestTimeElapsed()
+			if not db.profile.timeElapsed or isTimeElapsedActive then return end
+			isTimeElapsedTesting = true
+			ApplyTimeElapsedStyle()
+			UpdateTimeElapsedPosition()
+			local startTime = GetTime()
+			timeElapsedDuration:SetTimeFromStart(startTime, 604800)
+			timeElapsedBinding:SetDuration(timeElapsedDuration)
+			timeElapsedBinding:SetEnabled(true)
+			timeElapsedBinding:UpdateFontString()
+			mockWidgetBox:Show()
+			timeElapsedFrame:Show()
+		end
+		frame.TestTimeElapsed = TestTimeElapsed
+
+		local function StopTestTimeElapsed()
+			if not isTimeElapsedTesting then return end
+			isTimeElapsedTesting = false
+			mockWidgetBox:Hide()
+			if not isTimeElapsedActive then
+				timeElapsedBinding:SetEnabled(false)
+				timeElapsedText:ClearText()
+				timeElapsedFrame:Hide()
+			end
+		end
+		frame.StopTestTimeElapsed = StopTestTimeElapsed
+
 		function UpdateTimeElapsedState()
-			if prevZone and prevZone ~= "arena" and db.profile.timeElapsed then
+			local shouldBeLive = prevZone and prevZone ~= "arena" and db.profile.timeElapsed
+			if shouldBeLive then
+				ApplyTimeElapsedStyle()
+				if isTimeElapsedTesting then
+					StopTestTimeElapsed()
+				end
 				if not isTimeElapsedActive then
 					isTimeElapsedActive = true
 					core:RegisterEvent("PVP_MATCH_STATE_CHANGED", PVP_MATCH_STATE_CHANGED)
 					core:RegisterEvent("PVP_MATCH_COMPLETE", PVP_MATCH_COMPLETE)
 					PVP_MATCH_STATE_CHANGED()
-					UpdateTimeElapsedPosition()
 				end
-			elseif isTimeElapsedActive then
+				UpdateTimeElapsedPosition()
+				return
+			end
+
+			if isTimeElapsedActive then
 				isTimeElapsedActive = false
 				core:UnregisterEvent("PVP_MATCH_STATE_CHANGED")
 				core:UnregisterEvent("PVP_MATCH_COMPLETE")
 				timeElapsedBinding:SetEnabled(false)
+				timeElapsedText:ClearText()
 				timeElapsedFrame:Hide()
 			end
+
+			if db.profile.timeElapsed then
+				ApplyTimeElapsedStyle()
+				if isTimeElapsedTesting then
+					UpdateTimeElapsedPosition()
+				elseif core:IsTesting() then
+					TestTimeElapsed()
+				end
+			elseif isTimeElapsedTesting then
+				StopTestTimeElapsed()
+			end
 		end
+		frame.UpdateTimeElapsedProfile = UpdateTimeElapsedState
 	end
 
 	local function EnterPendingZone()
@@ -3993,6 +4128,9 @@ do
 		if frame.StopTestEnemies then
 			frame.StopTestEnemies()
 		end
+		if frame.StopTestTimeElapsed then
+			frame.StopTestTimeElapsed()
+		end
 		NotifyOptions()
 	end
 	frame.StopTest = core.StopTest
@@ -4014,6 +4152,9 @@ do
 		bar4:Set("capping:test", true)
 		if frame.TestEnemies then
 			frame.TestEnemies()
+		end
+		if frame.TestTimeElapsed then
+			frame.TestTimeElapsed()
 		end
 		testTimer = C_Timer.NewTimer(TEST_MODE_DURATION_SECONDS, OnTestTimerExpired)
 		NotifyOptions()

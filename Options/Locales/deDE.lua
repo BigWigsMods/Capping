@@ -25,6 +25,7 @@ L.keepAspectRatio = "Seitenverhältnis beibehalten"
 L.keepAspectRatioDesc = "Behält das Seitenverhältnis des Symbols 1:1 bei, anstatt es in den Rahmen passend zu Strecken."
 L.startTest = "Test starten"
 L.stopTest = "Test beenden"
+L.enabled = "Aktiviert"
 L.lock = "Fenster fixieren"
 L.lockDesc = "Aktiviere die Sperre, um den Anker zum Verschieben der Stäbe auszublenden und zu verhindern, dass die Stäbe verschoben werden."
 L.font = "Schriftart"
@@ -102,8 +103,6 @@ L.autoTurnIn = "Automatisches Abgeben"
 L.autoTurnInDesc = "Gib in Zonen wie dem Alteractal und Ashran automatisch Questgegenstände ab."
 --L.autoRelease = "Auto Release Spirit"
 --L.autoReleaseDesc = "Automatically release spirit when you die in a battleground (unless you have a self-resurrection available)."
---L.timeElapsed = "Time Elapsed"
---L.timeElapsedDesc = "Display the match time elapsed below the top battleground score display."
 --L.graveyardTimer = "Resurrection Timer"
 --L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 --L.flagCarriers = "Flag Carriers"
@@ -115,7 +114,6 @@ L.autoTurnInDesc = "Gib in Zonen wie dem Alteractal und Ashran automatisch Quest
 
 --- Enemies
 --L.enemies = "Enemies"
---L.enemiesEnabled = "Enabled"
 --L.enemiesEnabledDesc = "Display clickable enemy player bars in battlegrounds with up to 15 players per team."
 --L.enemiesLockDesc = "Enable the lock to hide the enemies moving anchor, preventing the enemies frame from being moved."
 --L.enemiesPowerHeight = "Power Bar Height"
@@ -135,6 +133,10 @@ L.enemiesFocusClick = "Fokus setzen"
 --L.enemiesFocusClickDesc = "Choose which mouse click sets an enemy as your focus target."
 L.enemiesPingClick = "Ping"
 --L.enemiesPingClickDesc = "Choose which mouse click pings an enemy."
+
+--- Time Elapsed
+--L.timeElapsed = "Time Elapsed"
+--L.timeElapsedDesc = "Display the match time elapsed below the top battleground score display."
 
 --- Profiles
 L.import = "Importieren"

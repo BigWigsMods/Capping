@@ -26,6 +26,7 @@ L.keepAspectRatio = "保持宽高比"
 L.keepAspectRatioDesc = "保持图标的宽高比为1:1，而不是将其拉伸以适应姓名板框体尺寸。"
 L.startTest = "开始测试"
 L.stopTest = "停止测试"
+L.enabled = "开启"
 L.lock = "锁定"
 L.lockDesc = "启用锁定来隐藏计时条的移动锚点，防止被移动。"
 L.font = "字体"
@@ -103,8 +104,6 @@ L.autoTurnIn = "自动上交"
 L.autoTurnInDesc = "在奥特兰克山谷和阿什兰战场等区域自动上交任务物品。"
 --L.autoRelease = "Auto Release Spirit"
 --L.autoReleaseDesc = "Automatically release spirit when you die in a battleground (unless you have a self-resurrection available)."
---L.timeElapsed = "Time Elapsed"
---L.timeElapsedDesc = "Display the match time elapsed below the top battleground score display."
 --L.graveyardTimer = "Resurrection Timer"
 --L.graveyardTimerDesc = "Display a repeating bar showing the graveyard resurrection wave timer in battlegrounds."
 --L.flagCarriers = "Flag Carriers"
@@ -116,7 +115,6 @@ L.autoTurnInDesc = "在奥特兰克山谷和阿什兰战场等区域自动上交
 
 --- Enemies
 --L.enemies = "Enemies"
---L.enemiesEnabled = "Enabled"
 --L.enemiesEnabledDesc = "Display clickable enemy player bars in battlegrounds with up to 15 players per team."
 --L.enemiesLockDesc = "Enable the lock to hide the enemies moving anchor, preventing the enemies frame from being moved."
 --L.enemiesPowerHeight = "Power Bar Height"
@@ -136,6 +134,10 @@ L.enemiesFocusClick = "设置焦点"
 --L.enemiesFocusClickDesc = "Choose which mouse click sets an enemy as your focus target."
 L.enemiesPingClick = "信号"
 --L.enemiesPingClickDesc = "Choose which mouse click pings an enemy."
+
+--- Time Elapsed
+--L.timeElapsed = "Time Elapsed"
+--L.timeElapsedDesc = "Display the match time elapsed below the top battleground score display."
 
 --- Profiles
 L.import = "导入"
