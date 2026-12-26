@@ -86,7 +86,7 @@ do
 		else
 			zoneConfig = {
 				-- Classic (map 529)
-				baseCaptureTimeSeconds = (isVanilla or isTBC) and 60 or 65, -- 60s in Vanilla/TBC, 65s in Wrath/Cata/Mists
+				baseCaptureTimeSeconds = isVanilla and 63 or isTBC and 60 or 65, -- 63s in Vanilla, 60s in TBC, 65s in Wrath/Cata/Mists
 				conflictIcons = conflictIcons,
 				englishNames = poiEnglishNames,
 				allianceWidgetID = 1893,
@@ -105,6 +105,8 @@ do
 		local lastTickTimeAlliance, lastTickTimeHorde = 0, 0
 		local prevFinalScoreAlliance, prevFinalScoreHorde = 0, 0
 		local poiUpdateTimer = nil
+		local widgetUpdateTimer = nil
+		local trackedWidgets = isForever and { [7467] = true, [1645] = true } or { [zoneConfig.allianceWidgetID] = true, [zoneConfig.hordeWidgetID] = true }
 
 		local GetScoreAndBases
 		if isForever then
@@ -120,20 +122,16 @@ do
 				return count
 			end
 
-			function GetScoreAndBases(widgetInfo)
-				local id = widgetInfo and widgetInfo.widgetID
-				if not id or id == 7467 or id == 1645 then
-					-- 7467: DoubleStatusBar (Alliance/Horde scores), 1645: DoubleStateIconRow (base counter)
-					local scoreWidgetInfo = GetDoubleStatusBarWidgetVisualizationInfo(7467)
-					local basesWidgetInfo = GetDoubleStateIconRowVisualizationInfo(1645)
-					if not scoreWidgetInfo or not scoreWidgetInfo.leftBarMax or scoreWidgetInfo.leftBarMax == 0 or not basesWidgetInfo or basesWidgetInfo.shownState ~= 1 or not basesWidgetInfo.leftIcons or not basesWidgetInfo.rightIcons then
-						return nil
-					end
-					local basesAlliance = CountCapturedBases(basesWidgetInfo.leftIcons)
-					local basesHorde = CountCapturedBases(basesWidgetInfo.rightIcons)
-					return scoreWidgetInfo.leftBarValue, scoreWidgetInfo.rightBarValue, scoreWidgetInfo.leftBarMax, basesAlliance, basesHorde
+			function GetScoreAndBases()
+				-- 7467: DoubleStatusBar (Alliance/Horde scores), 1645: DoubleStateIconRow (base counter)
+				local scoreWidgetInfo = GetDoubleStatusBarWidgetVisualizationInfo(7467)
+				local basesWidgetInfo = GetDoubleStateIconRowVisualizationInfo(1645)
+				if not scoreWidgetInfo or not scoreWidgetInfo.leftBarMax or scoreWidgetInfo.leftBarMax == 0 or not basesWidgetInfo or basesWidgetInfo.shownState ~= 1 or not basesWidgetInfo.leftIcons or not basesWidgetInfo.rightIcons then
+					return nil
 				end
-				return nil
+				local basesAlliance = CountCapturedBases(basesWidgetInfo.leftIcons)
+				local basesHorde = CountCapturedBases(basesWidgetInfo.rightIcons)
+				return scoreWidgetInfo.leftBarValue, scoreWidgetInfo.rightBarValue, scoreWidgetInfo.leftBarMax, basesAlliance, basesHorde
 			end
 		else
 			local GetIconAndTextWidgetVisualizationInfo = C_UIWidgetManager.GetIconAndTextWidgetVisualizationInfo
@@ -149,17 +147,14 @@ do
 			end
 
 			-- Classic (Vanilla/TBC/Wrath/Cata/Mists) uses separate IconAndText widgets on map 529.
-			function GetScoreAndBases(widgetInfo)
-				local id = widgetInfo and widgetInfo.widgetID
-				if not id or id == allianceWidgetID or id == hordeWidgetID then
-					local allianceTbl = GetIconAndTextWidgetVisualizationInfo(allianceWidgetID)
-					local hordeTbl = GetIconAndTextWidgetVisualizationInfo(hordeWidgetID)
-					if allianceTbl and allianceTbl.text and hordeTbl and hordeTbl.text then
-						local scoreAlliance, maxScoreAlliance, basesAlliance = ParseClassicABWidget(allianceTbl.text)
-						local scoreHorde, _, basesHorde = ParseClassicABWidget(hordeTbl.text)
-						if scoreAlliance and scoreHorde and basesAlliance and basesHorde and maxScoreAlliance and maxScoreAlliance > 0 then
-							return scoreAlliance, scoreHorde, maxScoreAlliance, basesAlliance, basesHorde
-						end
+			function GetScoreAndBases()
+				local allianceTbl = GetIconAndTextWidgetVisualizationInfo(allianceWidgetID)
+				local hordeTbl = GetIconAndTextWidgetVisualizationInfo(hordeWidgetID)
+				if allianceTbl and allianceTbl.text and hordeTbl and hordeTbl.text then
+					local scoreAlliance, maxScoreAlliance, basesAlliance = ParseClassicABWidget(allianceTbl.text)
+					local scoreHorde, _, basesHorde = ParseClassicABWidget(hordeTbl.text)
+					if scoreAlliance and scoreHorde and basesAlliance and basesHorde and maxScoreAlliance and maxScoreAlliance > 0 then
+						return scoreAlliance, scoreHorde, maxScoreAlliance, basesAlliance, basesHorde
 					end
 				end
 				return nil
@@ -212,8 +207,8 @@ do
 		end
 
 		-- Per-base score predictor for Classic/Forever AB
-		local function UpdateScorePrediction(widgetInfo, forceUpdate)
-			local scoreAlliance, scoreHorde, maxScore, basesAlliance, basesHorde = GetScoreAndBases(widgetInfo)
+		local function UpdateScorePrediction(forceUpdate)
+			local scoreAlliance, scoreHorde, maxScore, basesAlliance, basesHorde = GetScoreAndBases()
 			if scoreAlliance then
 				local currentTime = GetTime()
 				if scoreAlliance >= maxScore or scoreHorde >= maxScore then -- Match ended: clear final-score and win-condition bars
@@ -315,7 +310,8 @@ do
 
 		local function OnPOIUpdateTimer()
 			poiUpdateTimer = nil
-			UpdateScorePrediction(nil, true)
+			widgetUpdateTimer = mod:CancelTimer(widgetUpdateTimer)
+			UpdateScorePrediction(true)
 		end
 
 		local function OnPOIChange()
@@ -323,6 +319,19 @@ do
 			poiUpdateTimer = mod:Timer(0.5, OnPOIUpdateTimer)
 		end
 		zoneConfig.onPOIChange = OnPOIChange
+
+		local function OnWidgetUpdateTimer()
+			widgetUpdateTimer = nil
+			UpdateScorePrediction()
+		end
+
+		-- Classic: Wait until the next frame to read the widgets, since both teams' base counts reset to 0 and count back up on every base change.
+		-- Forever: Wait until the next frame to read the widgets, since 5-base ticks and simultaneous team ticks fire multiple score updates in the same frame.
+		local function UPDATE_UI_WIDGET(widgetInfo)
+			if not widgetUpdateTimer and widgetInfo and trackedWidgets[widgetInfo.widgetID] then
+				widgetUpdateTimer = mod:Timer(0, OnWidgetUpdateTimer)
+			end
+		end
 
 		function mod:EnterZone()
 			prevScoreAlliance, prevScoreHorde = 0, 0
@@ -332,11 +341,12 @@ do
 			self:StartWinCondition(zoneConfig)
 			self:StartFlagCaptures(zoneConfig)
 			self:StartGraveyardTimer()
-			self:RegisterEvent("UPDATE_UI_WIDGET", UpdateScorePrediction)
+			self:RegisterEvent("UPDATE_UI_WIDGET", UPDATE_UI_WIDGET)
 		end
 
 		function mod:ExitZone()
 			poiUpdateTimer = self:CancelTimer(poiUpdateTimer)
+			widgetUpdateTimer = self:CancelTimer(widgetUpdateTimer)
 			self:StopFinalScoreBar()
 			self:StopWinCondition()
 			self:UnregisterEvent("UPDATE_UI_WIDGET")

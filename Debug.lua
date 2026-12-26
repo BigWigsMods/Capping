@@ -30,11 +30,8 @@ local C_EncodingUtil_EncodeBase64 = C_EncodingUtil.EncodeBase64
 local requiredLogs = mod.isRetail and {
 	--[0] = true, -- Log all
 
-	[761] = { -- The Battle for Gilneas
-		rated = { widgetID = 1671, verifiedDeltas = { [1] = true, [3] = true } }, -- 3 bases unverified
-	},
 	[968] = { -- Eye of the Storm (Rated)
-		rated = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [75] = true, [85] = true } }, -- 4-base tick and 3/4-base flag caps unverified
+		rated = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [12] = true, [75] = true, [85] = true } }, -- 3/4-base flag caps unverified
 	},
 	[2107] = { -- Arathi Basin
 		solo = { widgetID = 1671, verifiedDeltas = { [7] = true, [10] = true, [15] = true, [50] = true } }, -- 5 bases unverified
@@ -47,7 +44,7 @@ local requiredLogs = mod.isRetail and {
 } or mod.isClassic and {
 	[30] = not mod.isVanilla and { normal = true } or nil, -- Alterac Valley
 	[489] = not mod.isVanilla and { normal = true } or nil, -- Warsong Gulch
-	[529] = { normal = true }, -- Arathi Basin
+	[529] = not mod.isVanilla and { normal = true } or nil, -- Arathi Basin
 	[566] = { normal = true }, -- Eye of the Storm
 	[628] = { normal = true }, -- Isle of Conquest
 	[726] = { normal = true }, -- Twin Peaks

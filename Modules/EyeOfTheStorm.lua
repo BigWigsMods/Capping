@@ -146,7 +146,7 @@ else
 				2, -- 1 base: +2 every 2s
 				3, -- 2 bases: +3 every 2s
 				4, -- 3 bases: +4 every 2s
-				12, -- 4 bases: +12 every 2s (unverified)
+				12, -- 4 bases: +12 every 2s
 			},
 			baseAssaultFlagCastTimeSeconds = 6,
 			flagCapPointsPerBase = {
