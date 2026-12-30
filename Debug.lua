@@ -54,6 +54,9 @@ local requiredLogs = mod.isRetail and {
 } or {}
 
 local verifiedBrawls = mod.isRetail and {
+	[566] = { -- Eye of the Storm
+		[4] = { widgetID = 1671, verifiedDeltas = { [2] = true, [3] = true, [4] = true, [12] = true, [75] = true, [85] = true, [100] = true } }, -- Gravity Lapse (4-base flag cap unverified)
+	},
 	[998] = { -- Temple of Kotmogu
 		[11] = true, -- Deep Six
 	},

@@ -111,7 +111,21 @@ else
 				500, -- 4 bases: +500
 			},
 		},
-		brawl = {}, -- Gravity Lapse: unverified
+		brawl = {
+			tickIntervalSeconds = 2,
+			pointsPerBasePerTick = { -- Points gained per tick
+				2, -- 1 base: +2 every 2s
+				3, -- 2 bases: +3 every 2s
+				4, -- 3 bases: +4 every 2s
+				12, -- 4 bases: +12 every 2s
+			},
+			flagCapPointsPerBase = {
+				[1] = 75, -- 1 base: +75
+				[2] = 85, -- 2 bases: +85
+				[3] = 100, -- 3 bases: +100
+				-- 4 bases: unverified
+			},
+		},
 	}
 	local ratedConfig = {
 		-- Rated (map 968)
@@ -165,7 +179,8 @@ else
 		if core.SetDefaultCarrierIcon then
 			core.SetDefaultCarrierIcon(icon, L.enemiesFlagCarrierTooltip)
 		end
-		if id == 566 and self:GetActiveMode() == "brawl" then -- Gravity Lapse brawl
+		local _, brawlID = self:GetActiveMode()
+		if id == 566 and brawlID == 4 then -- Gravity Lapse brawl
 			self:RegisterEvent("RAID_BOSS_WHISPER")
 		end
 	end
